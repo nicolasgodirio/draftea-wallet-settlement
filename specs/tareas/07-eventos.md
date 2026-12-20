@@ -20,4 +20,4 @@ Implementá los contratos de [datos y eventos](../../docs/data-and-events.md) y 
 
 ## Prueba
 
-Seguí el [ensayo de WAL](../outbox.md) en una base exclusiva con replicación lógica. Ejecutá además una integración con conector y Kafka de ensayo. Separá los resultados de pgoutput local de los obtenidos con el broker. Los objetivos de 44.000 y 57.200 eventos/s se miden en la tarea 11.
+Seguí el [ensayo de WAL](../outbox.md) en una base exclusiva con replicación lógica. Ejecutá además una integración con conector y Kafka de ensayo. Separá los resultados de pgoutput local de los obtenidos con el broker. Los objetivos de 48.000 y 62.400 eventos/s se miden en la tarea 11.

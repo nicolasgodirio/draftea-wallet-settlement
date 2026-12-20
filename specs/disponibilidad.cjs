@@ -45,7 +45,8 @@ for (const [ventana, solicitudes] of [
   ['2 h constantes', evento(0)],
   ['2 h con 1 pico', evento(1)],
   ['2 h con 6 picos', evento(6)],
-  ['30 eventos de 1 pico', evento(1, 30)]
+  ['30 eventos de 1 pico', evento(1, 30)],
+  ['30 eventos de 6 picos', evento(6, 30)]
 ]) {
   filas.push({ventana, solicitudes, presupuesto: limite(solicitudes)})
 }
@@ -60,14 +61,14 @@ function mes(intentos, errores) {
     cumpleMes: intentos ? margen >= 0 : null
   }
 }
-const mensual = evento(1, 30)
+const mensual = evento(6, 30)
 const incidente = fallos(35, true)
 console.log('Mes de ejemplo con interrupciones de 35 s en picos distintos')
 console.table([0, 1, 2].map(n => mes(mensual, n * incidente)))
-assert.equal(mes(mensual, incidente).margen, 19200)
+assert.equal(mes(mensual, incidente).margen, 55200)
 assert.equal(mes(mensual, incidente * 2).cumpleMes, false)
-assert.equal(mes(mensual, incidente + 19200).cumpleMes, true)
-assert.equal(mes(mensual, incidente + 19201).cumpleMes, false)
+assert.equal(mes(mensual, incidente + 55200).cumpleMes, true)
+assert.equal(mes(mensual, incidente + 55201).cumpleMes, false)
 assert.equal(mes(0, 0).cumpleMes, null)
 console.log('Sensibilidad por partido si el objetivo se aplicara a cada evento')
 
@@ -78,7 +79,7 @@ for (const segundos of [1, 1.22, 2, 10, 35, 60, 120]) {
     escenarios.push({
       segundos, enPico, errores,
       disponibilidadEventoPct: (100 * (1 - errores / evento(1))).toFixed(5),
-      consumoPresupuesto30EventosPct: (100 * errores / limite(evento(1, 30))).toFixed(2)
+      consumoPresupuesto30EventosPct: (100 * errores / limite(mensual)).toFixed(2)
     })
   }
 }
@@ -112,7 +113,7 @@ assert.equal(limite(evento(1)), fallos(1.22, true))
 assert.ok(fallos(1.221, true) > limite(evento(1)))
 assert.equal(fallos(35, true), 420000)
 assert.equal(fallos(120, true), 960000)
-assert.equal(limite(evento(1, 30)), 439200)
+assert.equal(limite(mensual),475200)
 assert.equal(tasaNecesaria(0), 9500)
 assert.equal(tasaNecesaria(35), 31667)
 assert.equal(tasaNecesaria(50), Infinity)

@@ -47,7 +47,7 @@ Para el [equipo de seis](operacion-equipo.md), la pareja de dinero lleva 01–03
 - Para [comparar las tres tasas de liquidación](tasas.md) usá `node specs/tasas.cjs`. El cálculo incluye los resultados guardados.
 - Para el [ensayo local de interferencia](control-writer.md) ejecutá `node specs/mezcla-writer.cjs` en una base exclusiva de PostgreSQL 16 con WAL lógico y pg 8. Para simular el despacho sin conexión usá `node specs/control-writer.cjs`.
 - Las mediciones en AWS quedan pendientes. El [plan de carga](latencia.md) y el [procedimiento de incidentes](resiliencia.md) explican qué recolectar. El [presupuesto de Fargate](costos.md) incluye [nueve shards](redis-capacidad.md) y liquidación todo el mes.
-- Para verificar los [resultados de capacidad](fargate/README.md), ejecutá `python3 specs/fargate/comprobar.py specs/fargate/resultados`. Para repetirlos, `bash specs/fargate/reproducir.sh` usa Docker local.
+- Para verificar los [resultados de capacidad](fargate/README.md), ejecutá `python3 specs/fargate/comprobar.py specs/fargate/resultados`. Para repetirlos, `bash specs/fargate/reproducir.sh` usa Docker local. Para aislar la protección por wallet y el respaldo de GetBalance usar `bash specs/fargate/reproducir.sh protecciones`. Para verificar solo la evidencia guardada ejecutar `python3 specs/fargate/protecciones.py`.
 
 ## Ejemplo de revisión de la tarea 05
 

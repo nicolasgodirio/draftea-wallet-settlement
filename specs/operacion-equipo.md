@@ -16,24 +16,13 @@ Rotar revisiones y simulacros entre áreas. A y C ensayan juntas el cambio de wr
 
 Probar una guardia común con titular y respaldo de otra pareja. En seis semanas, con la dotación completa, cada integrante cubre una semana de titular y otra de respaldo. Con una ausencia se cubren dos de cada cinco. Planificar reemplazos y descanso tras incidentes. El calendario por sí solo no demuestra sostenibilidad. Medir llamadas fuera de horario, intervenciones manuales por evento, horas de recuperación y tareas de operación pendientes. Si hay que tocar capacidad en cada partido o un incidente solo lo resuelve su autor, priorizar la automatización y el entrenamiento cruzado antes de sumar componentes.
 
-## Qué simplificar
-
-| Acción | Qué se gana | Costo o condición para revisarla |
-|---|---|---|
-| Mantener una transacción por operación en un writer y una plantilla parametrizada | Idempotencia y saldo se recuperan juntos. Los cambios de un handler se revierten por separado. | Una migración o una saturación del writer afectan a varias rutas. Probar compatibilidad y cupos por carga. |
-| Probar Fargate a la carga requerida | Evita construir y operar tres entornos equivalentes de forma permanente. | Se pierde la comparación completa. Preparar una variante puntual solo ante un cuello de botella identificado. |
-| Conservar funciones separadas para autorizar, enviar y conciliar pagos | Roles mínimos y menor alcance de una falla del proveedor. | Más artefactos. Compartir la transición de estado y el pipeline. Fusionar solo si permisos, cuotas y patrón de fallos coinciden. |
-| Reclamar rangos en el writer y mantener MSK para replay | Una caída del publicador no detiene las liquidaciones. | Medir sondeo, locks, vencidos y reintentos. Probar varios mercados. |
-| Mantener un solo publicador CDC, con captura y recuperación ensayadas | Se evita otra vía simultánea de publicación y las marcas por evento en el writer. | MSK Connect deja al equipo responsable de la compatibilidad, offsets y continuidad. Si falla el ensayo, comparar polling por segmentos como sustituto. |
-| Programar capacidad a partir del calendario y revisar un único informe de preparación | La guardia ve excepciones y el efecto sobre usuarios. | Datos incompletos del calendario requieren conservar margen y avisar al responsable. Probar aplazamientos y prórrogas. |
-
-La operación administrada reduce mantenimiento de nodos. Las garantías de integridad siguen requiriendo ensayos. El [slot lógico de RDS Multi-AZ](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_MultiAZDBCluster_LogicalRepl.html) se copia de forma asíncrona. Una promoción exitosa puede dejar la publicación atrasada. Si el conector para, 10 min al pico proyectado retienen unos 38 GB de WAL. La guardia necesita conocer el tiempo hasta el agotamiento al ritmo observado.
+La guardia revisa un único informe de preparación por evento. Una promoción exitosa puede dejar atrasada la publicación por la copia asíncrona del [slot lógico de RDS Multi-AZ](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_MultiAZDBCluster_LogicalRepl.html). Aplicar el [procedimiento de recuperación de CDC](outbox.md) y vigilar el tiempo hasta agotar el espacio libre.
 
 ## Despacho de liquidaciones
 
 Markets reserva capacidad para recuperar transiciones al perder el ingreso tras T1. Settlement sondea trabajos activos, persiste límites y toma solo rangos para slots libres. Separar consulta de descubrimiento y transacción monetaria. En reposo espaciar consultas con dispersión aleatoria, con un segundo como punto inicial. En actividad probar cada 50 ms y medir la fila de presupuesto. Con 24 tareas y capacidad libre serían hasta 480 intentos de reclamo/s. Evitar escritura cuando no hay trabajo.
 
-[Control de presión](control-writer.md) compartido por todas las réplicas. A 1 s por rango de 100 apuestas se necesitan 100 slots para 10.000/s y 120 para 12.000/s. El límite de 150 solo permite 9.375/s si se tarda 1,6 s. A 10.000/s hay 12,5 s de demora inicial máxima para llegar al 95 %. Medir desde el resultado, incluidos sondeo, enumeración, C1 y recuperación. Ejecutar `node specs/operacion-equipo.cjs`.
+[Cupo fijo](control-writer.md) compartido por todas las réplicas. A 1 s por rango de 100 apuestas se necesitan 100 slots para 10.000/s y 120 para 12.000/s. El límite de 150 solo permite 9.375/s si se tarda 1,6 s. A 12.000/s hay 20,42 s de demora inicial máxima para llegar al 95 %. Medir desde el resultado, incluidos sondeo, enumeración, C1 y recuperación. Ejecutar `node specs/operacion-equipo.cjs`.
 
 Los [USD 1.365,12 mensuales](costos.md) mantienen 24 tareas de liquidación preparadas. Si no se cumplen los plazos, separar demora de descubrimiento, falta de slots, esperas en el writer y pendientes por wallet. Ensayar la [carga mixta](latencia.md) sin agrandar automáticamente los pools.
 

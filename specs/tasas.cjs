@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const {readFileSync} = require('node:fs')
 const {join} = require('node:path')
 const {carga} = require('./dimensionar.cjs')
-const {estimate,charge,hours,round} = require('./costos.cjs')
+const {estimate,round} = require('./costos.cjs')
 
 const rates = [10000,12000,13000]
 const rows = rates.map(rate=>{

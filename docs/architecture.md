@@ -51,7 +51,7 @@ flowchart TB
 
 ~~~
 
-El diario y su proyección de saldo se actualizan juntos. Redis aplica snapshots por secuencia y la sesión conserva su versión mínima. La liquidación se recupera desde trabajos persistidos en PostgreSQL aunque Kafka esté atrasado. Preparamos las tareas y [dimensionamos Redis](../specs/redis-capacidad.md) antes del evento.
+El diario y su proyección de saldo se actualizan juntos. Para el [respaldo de GET](decisions/007-lecturas-de-saldo.md), agrupar durante 6 ms por wallet, libro y moneda en cada proceso. Redis aplica snapshots por secuencia y la sesión conserva su versión mínima. La liquidación se recupera desde trabajos persistidos en PostgreSQL aunque Kafka esté atrasado. Preparamos las tareas y [dimensionamos Redis](../specs/redis-capacidad.md) antes del evento.
 
 ## Protección de operaciones
 
@@ -114,6 +114,7 @@ sequenceDiagram
     participant B as PlaceBet
     participant D as PostgreSQL
     C->>B: Intención, importe y cotización
+    B->>B: Autorizar y tomar turno local de wallet antes del pool
     B->>D: Decidir en una transacción
     D->>D: Verificar acceso, antigüedad y clave por usuario y operación
     alt Clave fuera de plazo o decisión registrada
@@ -130,6 +131,8 @@ sequenceDiagram
     end
     B-->>C: Decisión y saldo confirmado si se aceptó
 ~~~
+
+Por tarea, permitir una operación activa y una en espera por wallet. El exceso devuelve 503 reintentable con la misma identidad. La espera consume vigencia y presupuesto de latencia. El turno local protege conexiones, mientras PostgreSQL serializa todas las réplicas.
 
 Durante siete días un reintento idéntico recupera el resultado aun si la cuota ya venció. Después se consulta el historial. Un commit incierto nunca habilita generar otra clave automáticamente. [Orden de bloqueo](decisions/003-concurrencia.md).
 
@@ -162,7 +165,7 @@ sequenceDiagram
 
 ~~~
 
-Markets recupera las [transiciones C1](decisions/003-concurrencia.md) interrumpidas por generación. Settlement descubre trabajos aunque el proceso de ingreso haya caído y reasigna rangos vencidos. Una revisión superior sustituye a la anterior. En disputa exigir resolución oficial. Medir [primeras liquidaciones y convergencia](../specs/revisiones.md) por separado. Una excepción aprobada usa el [mismo flujo](decisions/004-liquidacion.md).
+Markets recupera las [transiciones C1](decisions/003-concurrencia.md) interrumpidas por generación. Settlement reparte un [cupo fijo global](../specs/control-writer.md). Descubre trabajos aunque el proceso de ingreso haya caído y reasigna rangos vencidos. Una revisión superior sustituye a la anterior. En disputa exigir resolución oficial. Medir [primeras liquidaciones y convergencia](../specs/revisiones.md) por separado. Una excepción aprobada usa el [mismo flujo](decisions/004-liquidacion.md).
 
 ## Fallo de un retiro tras el envío
 

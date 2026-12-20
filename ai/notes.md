@@ -1,25 +1,13 @@
 # Cómo trabajé con IA
 
-Usé [Codex](transcripts/codex.json) para comparar alternativas, escribir pruebas y redactar el diseño. Empecé por dos preguntas del brief que condicionaban la arquitectura. ¿Cuándo queda comprometido el dinero? ¿Qué pasa si el cliente nunca recibe la respuesta?
+Usé Codex para contrastar alternativas, escribir pruebas y revisar la entrega. La [conversación](transcripts/README.md) conserva también las propuestas que descarté.
 
-## Qué cuestioné y por qué
+**Simplifiqué el despliegue.** Al principio defendí Lambda frente al monolito propuesto por la IA. Cuando mover las lecturas a Fargate nos dejó dos plataformas y doce ejecutables para seis personas, revisé mi elección. Preferí una imagen con perfiles aislados aunque migrar solo PlaceBet costara menos. Quité SQS después de comprobar que una caída tras 37 pagos permitía recuperar el rango y reconocer las 37 repeticiones.
 
-**Ejecución.** Primero preferí Lambda por aislamiento. Al incorporar Fargate para los saldos, cuestioné el costo operativo de dos plataformas para seis personas. Elegí un binario, nueve servicios y dos tareas. [Probamos los rangos sin SQS](../specs/fargate/README.md). Una caída tras 37 commits produjo 37 repeticiones y ningún pago doble. Mantengo RDS Proxy hasta probar un failover real.
+**Cuestioné el cierre.** El bloqueo compartido daba consistencia a cada apuesta, pero permitía seguir admitiendo operaciones mientras esperaba una disputa. En una prueba inicial, 59.989 de 60.064 liquidaciones empezaron después del aviso. Elegí [C1](../specs/c1/README.md) por su pausa durable. Comparamos dos estrategias bajo carga y verificamos 18 interrupciones. Acepté explícitamente la exposición anterior al primer commit.
 
-**Publicación de eventos.** A 44.000 eventos/s me preocupaba que el polling del outbox compitiera por el writer. Propuse comparar CDC. Con [dos ensayos locales](../specs/outbox.md) proyectamos 84,8 MB/s de WAL con polling y 63,1 con CDC. Elegí CDC y acepté la complejidad de recuperar el slot tras una promoción. Dos lecturas del mismo tramo de WAL devolvieron los mismos 200.000 IDs, sin huecos por entidad.
+**Pregunté qué pasaba después de archivar.** La deduplicación de siete días dejaba abierto un segundo débito tardío. Acotamos a cinco minutos el primer uso de la intención. Al separar la partición y [repetir cien veces al día 40](../specs/reintento-tardio.sql), quedó una sola reserva.
 
-## Qué pasó por alto la IA
+**Pedí repetir las mediciones.** Una corrida con 30 conexiones tuvo cero errores de aceptación y otra perdió 438 intentos. El regulador propuesto tampoco fue estable. Conservé un cupo fijo y descarté presentar la mejor corrida como capacidad garantizada. En los [ensayos por wallet](../specs/fargate/README.md), limitar la espera antes del pool permitió confirmar 3.200 de 3.200 intentos de otros usuarios, frente a 451 sin límite. La agrupación de lecturas durante 6 ms redujo los rechazos de ráfagas repetidas de 40 a cero. En ausencias dispersas hubo ocho rechazos.
 
-**Reintentos tardíos.** El primer cálculo reservaba siete días para las claves de idempotencia. Pregunté qué impediría volver a debitar al desaparecer la fila. Propusimos admitir una intención UUIDv7 nueva solo durante cinco minutos y recuperar la decisión durante siete días. En [PostgreSQL 16](../specs/reintento-tardio.sql) separamos la partición y simulamos 100 reintentos al día 40. Quedó una sola reserva de 10 MXN sobre 100.
-
-**Redis.** El cálculo inicial dividía las lecturas entre seis primarios. Al pedir que revisáramos el pico incluimos 22.000 cambios de saldo/s y tráfico desigual. [Presupuesté nueve shards](../specs/redis-capacidad.md) hasta probar seis con la carga mixta.
-
-**La propia prueba.** El generador de IDs se desbordó en la primera corrida. Corregimos el cálculo con `bigint` y repetimos el ensayo en un esquema nuevo. Con una fila de control por mercado, pasar de 32 a 64 sesiones [redujo el rendimiento un 10,6 %](../specs/escala.md).
-
-**Revisiones.** La revisión crítica detectó que exigir cobertura completa de una versión abandonada era imposible. [Simulamos una corrección](../specs/revisiones.md) tras 250.000 apuestas. Cambiar la prioridad duplicó las primeras liquidaciones al minuto. Verificamos en PostgreSQL que una disputa puede frenar un worker en vuelo.
-
-**Cierre.** Cuestioné si FOR SHARE permitía avanzar al escritor con carga continua. Los lectores adelantaron al cierre y a la disputa. Elegí [C1](../specs/c1/README.md) para recuperar la pausa tras una caída y acepté la exposición inicial.
-
-## Alcance de la verificación
-
-La [prueba de Go](../src/README.md) confirmó que solo una de dos apuestas simultáneas de 80 MXN pudo reservar fondos sobre 100. Al repetir la carga con 30 conexiones, los fallos de aceptación pasaron de cero a 438. Descarté tomar la primera corrida como garantía. Queda medir en AWS el p99 de aceptación, los plazos de liquidación y la recuperación de CDC durante un failover con carga.
+**Qué sigue abierto.** La prueba de PostgreSQL mide efectos, WAL y contención local. No acredita el p99 desde el balanceador, la disponibilidad mensual ni la capacidad de Debezium. Esos límites condicionan el [plan de validación](../specs/latencia.md).

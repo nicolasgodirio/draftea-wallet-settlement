@@ -18,7 +18,7 @@ Implementá la asignación de trabajo dentro de Settlement según el [ADR 004](.
 - [ ] Dos o más réplicas enumeran 500.000 IDs dispersos en 5.000 rangos sin huecos ni cruces. Incluí un mercado vacío y otro de 101 apuestas.
 - [ ] Interrumpí una réplica tras crear límites, reclamar, procesar 37 apuestas y antes de cerrar la pasada. La sucesora recupera el rango y un token vencido no puede alterar progreso ni originar pagos.
 - [ ] Al cambiar de revisión o recibir una disputa, aplicá C1 aunque el rango esté concedido. Probar relevo durante la enumeración, Kafka detenido y caída de Markets tras confirmar la intención.
-- [ ] El total de la flota respeta 10, 12 o 13 concesiones por ventana de 100 ms según el [perfil](../tasas.md) y 150 en vuelo. Contá reasignaciones, despliegues superpuestos, pendientes y señales vencidas.
+- [ ] El total de la flota respeta 12 concesiones por ventana de 100 ms y 150 en vuelo. Probá los [perfiles alternativos](../tasas.md) por separado. Contá reasignaciones, despliegues superpuestos y pendientes. Ninguna réplica ajusta el cupo por latencia.
 
 ## Prueba
 

@@ -2,7 +2,7 @@
 
 Para diez veces la carga, ver [escenarios, resultados del ensayo de concurrencia y criterios para escalar](escala.md).
 
-Las tablas siguientes describen la variante con polling y confirmación por evento. Con [CDC sobre el outbox](outbox.md), el pico estimado baja a 170.000 modificaciones de fila/s, 160.000 entradas de índice/s si se mantiene HOT y 63,1 MB/s de WAL. Para el perfil medio, el espacio activo con margen pasa de 2,885 a 2,786 TB, sin contar WAL retenido. La prueba mixta original no mide la capacidad del conector.
+**Referencia histórica con 10.000 liquidaciones/s.** Para el [perfil elegido](tasas.md) con 12.000/s usamos 24.000 escrituras monetarias/s y 68,27 MB/s de WAL estimado. Las tablas siguientes describen la variante con polling y confirmación por evento. Con [CDC sobre el outbox](outbox.md), el pico estimado baja a 170.000 modificaciones de fila/s, 160.000 entradas de índice/s si se mantiene HOT y 63,1 MB/s de WAL. Para el perfil medio, el espacio activo con margen pasa de 2,885 a 2,786 TB, sin contar WAL retenido. La prueba mixta original no mide la capacidad del conector.
 
 La ráfaga y el histórico responden a preguntas distintas. El pico dimensiona capacidad de escritura y conexiones. La media diaria y la política de retención dimensionan los discos. Usamos GB y TB decimales.
 

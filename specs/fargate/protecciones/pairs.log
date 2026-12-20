@@ -1,0 +1,18 @@
+firstError p1 context deadline exceeded
+cohort p1 other_ok=227 other_n=1600 other_p99=359.683 hot_ok=1159 hot_n=6400
+audit p1 accepted=1386 open=15 created=15 acquire_ms=462447
+p1,hot,0,5,1000,5000,723,3277,403,161.8,606.181,738.556,350.940,1.899,3.9990
+p1,hot,1,5,1000,5000,663,3337,428,146.2,587.149,750.517,351.209,1.914,3.9990
+cohort p2 other_ok=1600 other_n=1600 other_p99=14.621 hot_ok=1124 hot_n=6400
+audit p2 accepted=2724 open=9 created=9 acquire_ms=20
+p2,shield,0,5,1000,5000,1373,2627,0,341.5,47.990,51.729,27.349,2.228,3.9990
+p2,shield,1,5,1000,5000,1351,2649,0,336.0,48.868,55.134,28.761,2.326,3.9990
+cohort p3 other_ok=1600 other_n=1600 other_p99=10.604 hot_ok=1131 hot_n=6400
+audit p3 accepted=2731 open=9 created=9 acquire_ms=29
+p3,shield,0,5,1000,5000,1377,2623,0,342.8,47.704,53.999,28.964,1.802,3.9980
+p3,shield,1,5,1000,5000,1354,2646,0,336.2,49.974,56.910,29.068,1.606,3.9990
+firstError p4 context deadline exceeded
+cohort p4 other_ok=224 other_n=1600 other_p99=359.162 hot_ok=1174 hot_n=6400
+audit p4 accepted=1398 open=15 created=15 acquire_ms=465991
+p4,hot,0,5,1000,5000,748,3252,401,169.0,588.078,708.294,350.942,2.278,3.9980
+p4,hot,1,5,1000,5000,650,3350,406,145.2,603.327,700.663,351.173,2.289,3.9990

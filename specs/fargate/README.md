@@ -2,6 +2,31 @@
 
 **Evidencia local.** El laboratorio aislado usa las [funciones C1](../../src/README.md) de la entrega. Ver [protocolo para AWS](../latencia.md) y [dimensionamiento estimado](../costos.md). Los resultados guardados corresponden a la corrida de decisión, anterior a integrar los scripts. Los tiempos pueden variar entre máquinas.
 
+## Protecciones adoptadas
+
+[Mediciones originales](protecciones/) y [repetición](protecciones/repeticion/) en contenedores locales. Desde este directorio, ejecutar `python3 protecciones.py` y `python3 protecciones.py protecciones/repeticion` para cotejar las dos muestras. Para generar otra, ejecutar `bash reproducir.sh protecciones` con los requisitos de abajo.
+
+**Apuestas.** Cuatro series de 8 s a 1.000/s, tres pools de cinco conexiones y commit_delay de 5 ms. El 80 % apunta a la misma wallet. En p2 y p3 cada proceso admite una operación y una en espera por wallet antes del pool. El resto recibe un error reintentable. La espera comparte 350 ms con la adquisición. p1 y p4 son controles sin protección.
+
+| Confirmaciones en las dos series originales por variante | Otras wallets | Wallet caliente | p99 de éxitos de otras wallets por serie |
+|---|---:|---:|---:|
+| Sin límite | 451 / 3.200 | 2.333 / 12.800 | 359,68 y 359,16 ms |
+| Con límite | 3.200 / 3.200 | 2.255 / 12.800 | 14,62 y 10,60 ms |
+
+La protección redistribuye capacidad y sigue dejando fallos en la wallet caliente. Los errores cuentan para disponibilidad. La repetición volvió a confirmar 3.200 de 3.200 en las demás wallets. En ambas muestras se cotejaron decisiones, saldos, secuencias y deadlocks. Se ejercitó SQL directo. Falta medir el efecto con las 36 réplicas de PlaceBet.
+
+**Lecturas.** Errores en 10.000 GET por variante a 1.000/s. Las tres variantes se ejecutaron en paralelo. El control espacia seis consultas SQL por segundo. La segunda comparte recargas en curso por wallet con ventanas móviles de seis inicios por segundo y dos por 100 ms por proceso. La elegida espera además 6 ms antes de consumir un permiso. Cada solicitante verifica su propia versión mínima.
+
+| Ausencias simuladas | Espaciado | Compartir | Compartir y esperar 6 ms |
+|---|---:|---:|---:|
+| 46 pseudoaleatorias | 22 | 8 | 8 |
+| 10 grupos de cinco sobre la misma wallet | 40 | 21 | 0 |
+| Todas, wallets distintas | 9.940 | 9.940 | 9.940 |
+
+La espera beneficia lecturas repetidas y añade demora en un fallo de caché. El ensayo de ausencias totales mide el límite de respaldo con Redis accesible. Un failover real también puede consumir tiempo de red.
+
+## Línea de base anterior a las protecciones
+
 | Carga concurrente con liquidación | Primeras 475.000 | Total 500.000 | Fallos de aceptación | p99 de éxito |
 |---|---:|---:|---:|---:|
 | HTTP 500 POST/s y 1.000 GET/s, 70 s | 39,66 s | 41,77 s | 0 de 35.000 | 7,53 ms |

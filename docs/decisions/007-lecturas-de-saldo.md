@@ -17,4 +17,4 @@
 
 [Contrato y escenarios de prueba](../../specs/lecturas-saldo.md)
 
-**Riesgo observado.** El [ensayo de respaldo](../../specs/fargate/README.md) rechazó 22 de 46 ausencias irregulares a pesar de recibir menos de seis por segundo en promedio. Ensayar agrupación por wallet y capacidad para ráfagas sin superar el cupo agregado. Distinguir latencia y errores de GET del SLO mensual de PlaceBet.
+**Respaldo.** Agrupar 6 ms por wallet, libro y moneda autorizados en cada tarea antes de obtener conexión. Revalidar cada mínimo. Limitar con ventana móvil a seis inicios/s y dos por 100 ms por tarea habilitada. En el [ensayo](../../specs/fargate/README.md) los rechazos cayeron de 40 a 0 en ráfagas de la misma clave y de 22 a 8 en ausencias dispersas. Aceptamos mayor latencia ante fallos de caché. Revisar si no se agrupan lecturas o se degrada el writer.

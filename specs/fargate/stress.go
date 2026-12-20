@@ -31,6 +31,7 @@ func stress(a []string) {
 	}
 	obs := pool(1, 0)
 	defer obs.Close()
+	var gates [3]lanes
 	var wg sync.WaitGroup
 	start := time.Now().Add(100 * time.Millisecond)
 	n := rate * secs
@@ -60,7 +61,10 @@ func stress(a []string) {
 				index = j % 2
 			}
 			wallet := 2 + (j*7919)%25000
-			if mode == "hot" && j%5 != 0 {
+			if mode == "control" || mode == "shield" {
+				wallet = 3 + (j*7919)%24999
+			}
+			if (mode == "hot" || mode == "control" || mode == "shield") && j%5 != 0 {
 				wallet = 2
 			}
 			if mode == "warm" && j%5 == 0 {
@@ -69,6 +73,12 @@ func stress(a []string) {
 			t := time.Now()
 			cx, cancel := context.WithDeadline(ctx, due.Add(350*time.Millisecond))
 			defer cancel()
+			if mode == "shield" {
+				if !gates[index].enter(cx, wallet) {
+					return
+				}
+				defer gates[index].leave(wallet)
+			}
 			c, e := db[index].Acquire(cx)
 			queue[j] = time.Since(t).Microseconds()
 			result := ""
@@ -83,6 +93,21 @@ func stress(a []string) {
 		}(j, due)
 	}
 	wg.Wait()
+	if mode == "control" || mode == "shield" {
+		var other []int64
+		var hot int
+		for j, v := range w {
+			if !v.ok {
+				continue
+			}
+			if j%5 == 0 {
+				other = append(other, v.lat)
+			} else {
+				hot++
+			}
+		}
+		fmt.Printf("cohort %s other_ok=%d other_n=%d other_p99=%.3f hot_ok=%d hot_n=%d\n", tag, len(other), n/5, quant(other, 99), hot, 4*n/5)
+	}
 	conns, created := int32(0), int64(0)
 	for _, p := range db {
 		s := p.Stat()

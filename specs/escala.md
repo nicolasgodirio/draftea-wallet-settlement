@@ -6,17 +6,17 @@ El ensayo de filas de control corresponde al diseño anterior. La [decisión vig
 
 ## Demanda
 
-Interpretamos 10× como multiplicar las tasas de apuestas y lecturas, conservando la relación 20 a 1 y una ráfaga de 60 s. El caso central mantiene un mercado de 500.000 apuestas. Como ensayo adicional, diez mercados cierran juntos. Cada mercado tiene 10 s de preparación y 50 s a 10.000 liquidaciones/s. Probar tanto más usuarios como más actividad sobre las mismas wallets.
+Multiplicamos apuestas y GET por diez. El cupo de Settlement sigue fijo en 12.000/s entre todos los mercados. La última fila muestra la demanda mínima para cumplir el primer plazo con diez cierres de 500.000 y 10 s sin avance. Requeriría capacidad adicional y un cambio de límite.
 
-| Fase | Apuestas/s | GET/s | Liquidaciones/s | Sesiones de escritura | WAL MB/s | Eventos/s |
+| Fase | Apuestas/s | GET/s | Liquidaciones/s | Sesiones medias | WAL MB/s | Eventos/s |
 |---|---:|---:|---:|---:|---:|---:|
-| Ráfaga original con un cierre | 12.000 | 240.000 | 10.000 | 140 | 63,1 | 44.000 |
+| Ráfaga actual con cierre | 12.000 | 240.000 | 12.000 | 156 | 68,3 | 48.000 |
 | Sostenido 10× sin cierre | 40.000 | 800.000 | 0 | 200 | 123,5 | 80.000 |
 | Ráfaga 10× sin cierre | 120.000 | 2.400.000 | 0 | 600 | 370,6 | 240.000 |
-| Ráfaga 10× con un cierre | 120.000 | 2.400.000 | 10.000 | 680 | 396,6 | 260.000 |
-| Ráfaga 10× con diez cierres | 120.000 | 2.400.000 | 100.000 | 1.400 | 630,7 | 440.000 |
+| Ráfaga 10× con cupo compartido | 120.000 | 2.400.000 | 12.000 | 696 | 401,8 | 264.000 |
+| Demanda de diez cierres a tiempo | 120.000 | 2.400.000 | 95.000 | 1.360 | 617,7 | 430.000 |
 
-Ejecutar `node escala.cjs` en esta carpeta. El [modelo](escala.cjs) reutiliza las [muestras de WAL](outbox.md), supone todas las apuestas aceptadas y dos eventos por operación. Excluye pagos, correcciones y reintentos. Las sesiones son ocupación media con 5 ms por apuesta y 8 ms por liquidación. Si esos tiempos se duplican, 680 pasan a 1.360. Medir el punto de saturación antes de fijar el pool. Una ráfaga aislada no multiplica por diez el histórico diario.
+Ejecutar `node specs/escala.cjs`. Estimamos 5 y 8 ms de posesión de conexión, dos eventos por operación y los [bytes de WAL de la muestra](outbox.md). Si las latencias se duplican, 696 sesiones pasan a 1.392. Se excluyen pagos, reintentos y concesiones. El cupo compartido [incumple ambos plazos con diez cierres](control-writer.md). Una ráfaga no multiplica por diez el histórico diario.
 
 ## Qué medir y qué cambiar primero
 
@@ -37,7 +37,7 @@ Si Redis no puede servir el 1 % de las consultas, llegarían hasta 24.000 consul
 Desglosar la traza de PlaceBet en espera de conexión, wallet, mercado, sentencias y commit. Cruzar con [espera y límite de RDS Proxy](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.monitoring.html), CPU, I/O, WAL, retraso de réplicas y transacciones/s confirmadas.
 
 - Si crece la espera de pool con recursos libres, revisar sesiones fijadas y duración de transacciones. Si al subir conexiones cae la tasa confirmada, volver al último nivel estable.
-- Revisar la contención por wallet caliente en la fase de capacidad. Conservar una clave advisory por mercado mientras las mediciones de C1 no demuestren saturación de ese recurso.
+- Medir la protección local de una operación activa y una en espera por wallet. Con más tareas, una clave caliente todavía puede ocupar una conexión por réplica. Separar fallos por clave y del resto. La autorización sigue en PostgreSQL.
 - Si domina el commit o WAL aun con claves uniformes, reducir índices y escrituras accesorias, probar más capacidad de almacenamiento y CPU y comparar Aurora. Si persiste la saturación por escrituras independientes, evaluar [grupos de wallets](resiliencia.md) con dueño único, cierre coordinado y CDC por origen. No repartir por mercado una wallet que puede apostar en varios a la vez.
 - Limitar workers por conexiones y operaciones en vuelo. Calcular cada segundo la tasa pendiente hasta 60 y 300 s por mercado. Tras 10 s sin progreso, diez mercados requieren 95.000/s agregadas para el primer plazo. Si excede la capacidad segura, avisar y preservar los trabajos pendientes sin comprometer la reserva de aceptación.
 
@@ -45,7 +45,9 @@ Desglosar la traza de PlaceBet en espera de conexión, wallet, mercado, sentenci
 
 El [conector PostgreSQL de Debezium](https://debezium.io/documentation/reference/3.8/connectors/postgresql.html) usa una tarea por conector. Comparar eventos confirmados, publicados y aplicados, edad del más antiguo, WAL retenido y espacio libre. Si crece el desfase del slot con Kafka sano, probar lotes y recursos del conector. Si crece la latencia de confirmación del broker, revisar bytes/s, réplicas y particiones calientes. Si solo se atrasa la proyección, escalar consumidores hasta el paralelismo de las particiones. Conservar orden por clave incluso durante migraciones.
 
-Ejemplo con capacidad hipotética de 200.000 eventos/s. Los primeros 10 s a 240.000 y los siguientes 50 s a 260.000 acumulan 3,4 millones. Si después ingresan 80.000/s, se necesitan unos 29 s para ponerse al día. Con diez cierres se acumulan 12,4 millones y hacen falta unos 104 s. Si la salida no supera la entrada sostenida, el atraso sigue pendiente. Antes de purgar, [conciliar cobertura y secuencias](outbox.md). Vigilar la caída de aciertos útiles de Redis durante toda la recuperación.
+Ejemplo estimado con una capacidad de 200.000 eventos/s. Los 120.000 intentos aceptados/s ya generan 240.000 eventos/s antes de liquidar. En un minuto, un cierre agrega un millón y el atraso llega a 3,4 millones. Con diez mercados compartiendo cupo, tras 10 s iniciales se completan 600.000 apuestas hasta el segundo 60. El atraso llega a 3,6 millones. A 40.000 apuestas/s posteriores, el drenaje llevaría unos 29 s para un mercado y 38 s para diez, porque sigue entrando trabajo de liquidación. Ponerse al día con Kafka no cierra las apuestas pendientes.
+
+Escalar brokers o consumidores no paraleliza la captura de un slot. Si una tarea no alcanza, probar el publicador por segmentos de outbox con deduplicación y orden por entidad. Adoptarlo exige validar la carga adicional al writer y un cambio de publicador sin huecos. Con fuentes de datos separadas, asignar captura por origen y conservar la propiedad de cada wallet. Una pausa de diez minutos a 401,8 MB/s sostenidos retendría unos 241 GB de WAL. Es una prueba de estrés, no la duración prevista del pico. [Recuperación del slot](outbox.md).
 
 ## Ensayo local de concurrencia en un mercado
 
@@ -63,7 +65,7 @@ Medianas de tres corridas por configuración en PostgreSQL 16.16 local con commi
 
 Se conciliaron 362.400 apuestas, 362.400 asientos, 724.800 eventos y 3.624.000.000 de centavos reservados. Se verificó conservación del saldo por wallet. La primera ejecución incompleta detectó un desbordamiento del generador de IDs de prueba. Se usó bigint en ese cálculo y se repitió el ensayo completo en un esquema nuevo.
 
-Con una fila, pasar de 32 a 64 sesiones redujo el rendimiento un 10,6 %. Con 64 sesiones, repartir el bloqueo redujo el p99 de esa sentencia, pero el p99 interno total siguió por encima de 22 ms. Mantenemos una fila de control inicialmente. La muestra es breve, de carga cerrada y con wallets uniformes. Excluye cierre real, red por apuesta, proxy, réplicas, lectura de WAL y liquidaciones. No permite fijar el pool de RDS ni inferir el p99 de la API.
+Con la estrategia previa, pasar de 32 a 64 sesiones redujo el rendimiento un 10,6 %. La prueba no mide C1, la red, las réplicas ni la lectura de WAL. No permite dimensionar RDS.
 
 ## Cómo identificar el primer límite en AWS
 

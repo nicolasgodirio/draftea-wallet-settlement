@@ -4,7 +4,7 @@
 
 Elegimos un único writer RDS PostgreSQL Multi-AZ DB cluster. El [objetivo mensual](../docs/operations.md) incluye solo intentos elegibles en vivo. En cada mes calendario UTC el límite de errores es la parte entera de los intentos divididos por 2.000. Los contadores por partido y minuto ayudan a detectar incidentes. La frecuencia y el impacto reales de fallos determinan el cumplimiento.
 
-En un mes de 30 partidos como el del ejemplo, una única caída de 35 s durante un pico deja el mes en 99,95219 %. Dos caídas iguales lo dejan en 99,90437 %. Antes de eventos especiales, comparar el margen proyectado con la pérdida simulada, revisar el estado de las réplicas y del slot y confirmar capacidad y guardia. Si el margen es insuficiente, escalar el riesgo y aplazar cambios no esenciales.
+Con las 30 ventanas de seis picos del presupuesto, una única caída de 35 s durante un pico deja el mes en 99,95581 %. Dos caídas iguales lo dejan en 99,91162 %. Antes de eventos especiales, comparar el margen proyectado con la pérdida simulada, revisar el estado de las réplicas y del slot y confirmar capacidad y guardia. Si el margen es insuficiente, escalar el riesgo y aplazar cambios no esenciales.
 
 | Variante | Evidencia sobre recuperación | Complejidad adicional |
 |---|---|---|
@@ -32,7 +32,7 @@ Los mínimos suponen una sola base caída. La última columna prueba una base co
 
 - **Una base de 32 durante 35 s.** Con tráfico uniforme se pierden 13.125 intentos y quedan 1.515 de margen. Con 25 % más tráfico se pierden hasta 16.407. La disponibilidad baja del 99,95517 % al 99,94397 %.
 - **Una zona durante 35 s.** Si 16 de 48 writers se interrumpen simultáneamente con un tercio del tráfico, se pierden 140.000 intentos. El partido queda en 99,52186 %. Con esa distribución, la zona tiene solo 3,66 s de margen en el pico. Agregar bases manteniendo la misma proporción no cambia el cálculo.
-- **Otras ventanas.** Una interrupción total de 35 s en el pico consume 420.000 de los 439.200 fallos permitidos en 30 partidos iguales. Incumple el partido individual. El control de 360 errores por minuto de ráfaga es un diagnóstico separado. Elevarlo a requisito sería más estricto y cambiaría los mínimos.
+- **Otras ventanas.** Una interrupción total de 35 s en el pico consume 420.000 de los 475.200 fallos del mes presupuestado. Incumple el partido individual. El control de 360 errores por minuto de ráfaga es un diagnóstico separado. Elevarlo a requisito sería más estricto y cambiaría los mínimos.
 
 ## Qué cambia al distribuir wallets
 
@@ -48,6 +48,6 @@ Ejecutar la [prueba mixta](latencia.md) primero sin fallos y luego con promoció
 1. **Detectar.** Conciliar el tráfico ofrecido, ALB y Fargate. Medir por segundo los fallos, margen restante, p99, espera de proxy, bloqueos, lag de réplicas y progreso del mercado. Avisar de inmediato al perder el writer, ante descuadre contable o si al ritmo actual se agota el margen antes de recuperar. Correlacionar intención, apuesta y secuencia con la traza en registros, fuera de las etiquetas de métricas.
 2. **Contener.** Limitar espera y reintentos con dispersión aleatoria. Interrumpir consultas de respaldo y reducir workers antes de saturar aceptación. Probar también [pérdida de Redis](redis-capacidad.md), pausa de Kafka y caídas de proveedores según la [matriz operativa](../docs/operations.md). Registrar cuánto tráfico queda realmente aislado y si crecen los errores de grupos sanos.
 3. **Recuperar.** Medir por separado promoción, primer commit exitoso y vuelta a la tasa ofrecida dentro del objetivo de latencia. Si se pierde la respuesta de un commit, resolver la intención en el writer vigente. Si falta, reintentar bajo la misma clave y verificar cuota y estado tras los bloqueos. Un reintento exitoso conserva en el informe el timeout original. Reanudar trabajos duraderos y [verificar slot, offsets y cobertura del outbox](outbox.md).
-4. **Verificar.** Exigir cero commits confirmados perdidos, cero dobles efectos y conciliación de reservas, diario y eventos. Registrar las apuestas 475.000 y 500.000. Con 10 s de arranque y 35 s adicionales sin progreso quedan 15 s para 475.000, unas 31.667/s. Si el límite seguro es 10.000/s, declarar en riesgo el primer plazo y conservar los pendientes.
+4. **Verificar.** Exigir cero commits confirmados perdidos, cero dobles efectos y conciliación de reservas, diario y eventos. Registrar las apuestas 475.000 y 500.000. Con 10 s de arranque y 35 s adicionales sin progreso quedan 15 s para 475.000, unas 31.667/s. Con el límite de 12.000/s solo se confirman 180.000 en ese intervalo. Registrar el incumplimiento y continuar con los pendientes.
 
 Proyectar el impacto mensual según el tráfico y la frecuencia de incidentes, y contrastarlo con los registros reales del mes. Si las promociones comprometen el objetivo, ensayar Aurora con los mismos fallos y evaluar aislamiento con el tráfico observado. Si falla una dependencia común, resolverla antes de aumentar el número de bases.

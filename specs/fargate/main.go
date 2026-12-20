@@ -6,9 +6,11 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
+	errs "errors"
 	"fmt"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
+	"golang.org/x/sync/singleflight"
 	"io"
 	"net/http"
 	"os"
@@ -101,10 +103,17 @@ func project(rate, seconds int) {
 
 type Order struct{ ID, Quote string }
 
+// El fixture es de un único libro MXN con identidad global de wallet.
+func satisfies(s Snapshot, wallet int, minimum int64) bool {
+	return s.Seq >= minimum && s.Wallet == wallet && s.Currency == "MXN"
+}
 func serve(kind string, limit, delay int) {
 	db := pool(limit, delay)
 	c := cache()
 	var next atomic.Int64
+	var group singleflight.Group
+	var gate window
+	var wallets lanes
 	var hits, misses, errors, ops, active, peak atomic.Int64
 	http.HandleFunc("/stats", func(w http.ResponseWriter, r *http.Request) {
 		var u syscall.Rusage
@@ -121,7 +130,13 @@ func serve(kind string, limit, delay int) {
 				break
 			}
 		}
-		fail := func(code int) { errors.Add(1); http.Error(w, "error", code) }
+		fail := func(code int) {
+			if code == http.StatusServiceUnavailable {
+				w.Header().Set("Retry-After", "1")
+			}
+			errors.Add(1)
+			http.Error(w, "error", code)
+		}
 		id := r.Header.Get("Wallet")
 		if !valid(id, r.Header.Get("Authorization")) {
 			fail(403)
@@ -130,14 +145,31 @@ func serve(kind string, limit, delay int) {
 		i, _ := strconv.Atoi(id)
 		ctx := r.Context()
 		var s Snapshot
-		if kind == "bet" {
+		if kind == "bet" || kind == "bet-control" {
 			var o Order
 			if json.NewDecoder(r.Body).Decode(&o) != nil || !valid("1:1:2", o.Quote) {
 				fail(403)
 				return
 			}
+			query := db.QueryRow
+			if kind == "bet" {
+				wait, cancel := context.WithTimeout(ctx, 350*time.Millisecond)
+				defer cancel()
+				if !wallets.enter(wait, i) {
+					fail(503)
+					return
+				}
+				defer wallets.leave(i)
+				conn, err := db.Acquire(wait)
+				if err != nil {
+					fail(503)
+					return
+				}
+				defer conn.Release()
+				query = conn.QueryRow
+			}
 			var out string
-			err := db.QueryRow(ctx, "SELECT place($1,1,'infinity',$2,1)", o.ID, i).Scan(&out)
+			err := query(ctx, "SELECT place($1,1,'infinity',$2,1)", o.ID, i).Scan(&out)
 			if err != nil || out != "accepted" {
 				fail(503)
 				return
@@ -147,23 +179,53 @@ func serve(kind string, limit, delay int) {
 		}
 		min, _ := strconv.ParseInt(r.Header.Get("Min"), 10, 64)
 		v, err := c.Get(ctx, key(i)).Bytes()
-		if err == nil && json.Unmarshal(v, &s) == nil && s.Seq >= min && s.Wallet == i {
+		if err == nil && json.Unmarshal(v, &s) == nil && satisfies(s, i, min) {
 			hits.Add(1)
 		} else {
 			misses.Add(1)
-			if kind == "bounded" {
-				now := time.Now().UnixNano()
-				prev := next.Load()
-				if now < prev || !next.CompareAndSwap(prev, now+166666667) {
-					fail(503)
+			fetch := func() (interface{}, error) {
+				if kind == "bounded" {
+					now := time.Now().UnixNano()
+					prev := next.Load()
+					if now < prev || !next.CompareAndSwap(prev, now+166666667) {
+						return nil, errs.New("limit")
+					}
+				}
+				if kind == "collect" {
+					time.Sleep(6 * time.Millisecond)
+				}
+				if (kind == "rolling" || kind == "collect") && !gate.allow() {
+					return nil, errs.New("limit")
+				}
+
+				cx, cancel := context.WithTimeout(context.Background(), 40*time.Millisecond)
+				defer cancel()
+				v := snapshot(i, 0)
+				e := db.QueryRow(cx, "select available,held,seq from wallet where id=$1", i).Scan(&v.Available, &v.Held, &v.Seq)
+				return v, e
+			}
+			var hit interface{}
+			var e error
+			if kind == "rolling" || kind == "collect" {
+				select {
+				case res := <-group.DoChan(key(i), fetch):
+					hit, e = res.Val, res.Err
+				case <-ctx.Done():
 					return
 				}
+			} else {
+				hit, e = fetch()
 			}
-			s = snapshot(i, 0)
-			if err := db.QueryRow(ctx, "select available,held,seq from wallet where id=$1", i).Scan(&s.Available, &s.Held, &s.Seq); err != nil || s.Seq < min {
+			if e != nil {
 				fail(503)
 				return
 			}
+			s = hit.(Snapshot)
+			if !satisfies(s, i, min) {
+				fail(503)
+				return
+			}
+
 		}
 		json.NewEncoder(w).Encode(s)
 	})
@@ -222,6 +284,9 @@ func load(host, kind string, rate, seconds, miss int, tag string) {
 				if (miss > 0 && j%miss == 0) || (miss < 0 && int(x)%(-miss) == 0) {
 					id = 2 + (j % 25000)
 				}
+			}
+			if miss == 99999 && j%1000 < 5 {
+				id = 2
 			}
 			var req *http.Request
 			if kind == "get" {

@@ -1,6 +1,6 @@
 # Qué tasa de liquidación habilitar
 
-**Probaría 12.000/s como objetivo operativo.** Mantendría 10.000/s como referencia para los cálculos de la entrega y 13.000/s como prueba de estrés. Ninguna tasa está certificada en AWS. El límite global se elige antes del partido según la última prueba representativa y se reduce si peligra la aceptación.
+**Elegimos el techo fijo de 12.000/s.** Conservamos 10.000/s como comparación histórica y 13.000/s para estrés. Las tres tasas requieren verificación en AWS.
 
 El ensayo local de tasas corresponde al diseño previo. Para aislar el costo del cambio de estado, ver [C1](c1/README.md). Repetir la mezcla completa con C1 en AWS.
 
@@ -16,7 +16,7 @@ Un mercado con 500.000 apuestas, 10 s iniciales sin avance y tasa útil constant
 
 El primer incremento compra **7,92 s** y el segundo **3,04 s**. A 12.000/s se toleran hasta 20,42 s equivalentes de falta de avance en el primer minuto, incluidos los 10 s iniciales. Los reintentos, los rangos incompletos y la rampa consumen ese margen. Una sola apuesta trabada puede romper el segundo plazo.
 
-Con el [control de despacho](control-writer.md) simulado desde el segundo 10, una alerta de 12 s a partir del segundo 20 baja el techo a 8.000/s. Tras dos ventanas sanas se recuperan 500/s por segundo. El 95 % llega a los **60,40 / 55,08 / 53,27 s** respectivamente. Con una pausa de 1 s en su lugar y reinicio a 5.000/s llega a los **62,25 / 55,96 / 53,77 s**. La simulación supone reacción inmediata y capacidad SQL suficiente. Medir el trabajo que sigue en curso tras recortar.
+Ver los [límites con varios mercados y caídas del writer](control-writer.md).
 
 ## Costo de capacidad sobre un solo writer
 
@@ -47,7 +47,7 @@ La mediana interna subió con la carga. La demora acumulada fue muy variable inc
 
 - Repartir 10/12/13 concesiones por ventana de 100 ms entre todas las réplicas de Settlement. Cada rango completo contiene 100 apuestas. Mantener 150 en vuelo como límite global. Por la relación entre concurrencia y tasa, el tiempo medio máximo desde la concesión hasta liberar el cupo es 1,500/1,250/1,154 s. A 1,3 s se necesitarían 130/156/169 cupos. En ese caso optimizar el recorrido o bajar la tasa y volver a medir antes de ampliar la concurrencia.
 - A 1 s por rango se requieren 100/120/130 slots activos. El límite de 150 deja 25 % de margen para 12.000/s y 15,4 % para 13.000/s. Comprobar la tasa efectiva desde reposo.
-- Ejecutar la [prueba mixta](latencia.md) en AWS con control sin liquidación y tres repeticiones por perfil. Comparar p99 servidor, errores técnicos, retraso de conexión, locks, CPU, escritura de WAL, atraso de CDC y cobertura por segundo. Registrar el efecto de limitar al alcanzar 300 ms y pausar a 350 ms. Calibrar ambos umbrales con la demora de reacción.
+- Ejecutar la [prueba mixta](latencia.md) con control sin liquidación y tres repeticiones por perfil fijo. Comparar p99, errores, espera de conexión, locks, WAL, atraso de CDC y cobertura por segundo.
 - Exigir en cada corrida carga ofrecida completa, p99 servidor < 400 ms, 475.000 primeras liquidaciones en 60 s y 500.000 en 300 s. Seguir la disponibilidad mensual por separado. Si 12.000 falla, usar 10.000 solo si pasó los mismos criterios. Si ningún perfil pasa, declarar el riesgo de incumplimiento, investigar el recurso saturado y repetir. No compensar el atraso forzando el writer.
 
 ## Incremento mensual en USD

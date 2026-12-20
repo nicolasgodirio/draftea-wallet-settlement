@@ -5,7 +5,7 @@ export ARCH="${ARCH:-$(docker info --format '{{.Architecture}}')}"
 case "$ARCH" in aarch64) ARCH=arm64;; x86_64) ARCH=amd64;; esac
 out=$(mktemp -d "${TMPDIR:-/tmp}/wallet-fargate.XXXXXXXX")
 echo "Resultados de la corrida en $out"
-cp *.go *.sh *.sql go.mod go.sum comprobar.py ../../src/{market,proof}.sql "$out/"
+cp *.go *.sh *.sql go.mod go.sum *.py ../../src/{market,proof}.sql "$out/"
 cd "$out"
 bash run.sh build
 for n in c1db762 c1redis762 c1bets762 c1read762 c1pay762; do
@@ -13,7 +13,11 @@ for n in c1db762 c1redis762 c1bets762 c1read762 c1pay762; do
 done
 bash run.sh up > up.log
 trap 'bash run.sh down' EXIT
-bash run.sh service c1bets762 serve bet 5 0
+if [[ "${1:-}" = protecciones ]];then
+ bash pares.sh
+ exit 0
+fi
+bash run.sh service c1bets762 serve bet-control 5 0
 bash run.sh service c1read762 serve get 4 0
 bash run.sh app project 25000 1
 bash run.sh app load c1bets762 bet 500 5 0 warm

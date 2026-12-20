@@ -14,21 +14,23 @@ Asumimos **99,95 % mensual de disponibilidad de PlaceBet durante eventos en vivo
 
 Usar la publicación si es fiable y reconstruible. En su defecto medir desde la primera llegada válida y declarar sin verificar el tramo externo. Separar demora de admisión y ejecución. Validar esta interpretación con Draftea.
 
-En un mes ilustrativo de 30 partidos de dos horas a 4.000/s, reemplazando un minuto por 12.000/s en cada uno, hay 878.400.000 intentos y **439.200 fallos admisibles**. Una interrupción total de 35 s en un pico consume 420.000 y deja 19.200 para el resto del mes. El partido queda en 98,57 %. Calcular el cierre con el volumen real y alertar durante el mes con el tráfico observado y la proyección restante. [Modelo reproducible](../specs/disponibilidad.cjs).
+Con el tráfico del [presupuesto](../specs/costos.md), 30 ventanas de dos horas con seis ráfagas de un minuto suman 950.400.000 intentos en vivo. El 0,05 % admite 475.200 fallos. Una interrupción total de 35 s a 12.000/s consume 420.000 (88,4 %) y deja 55.200. Dos agotarían el mes. Los 35 s son un escenario de sensibilidad. Medir desde la primera solicitud afectada hasta recuperar decisiones válidas, incluido el drenaje.
 
 ## Capacidad y aislamiento
 
-Preparar 360 tareas de GetBalance a 1.000 GET/s y 36 de PlaceBet a 500 apuestas/s por tarea. Dos de tres zonas deben absorber el pico. Validar [nueve shards con una réplica](../specs/redis-capacidad.md) y 12 tareas de proyección. Distinguir [mediciones locales](../specs/fargate/README.md) de capacidad certificada.
+**Estimaciones.** A 12.000 apuestas/s y 20 lecturas por apuesta se requieren 240.000 GET/s. Para perder una de tres zonas, preparar 36 tareas de PlaceBet a 500/s y 360 de GetBalance a 1.000/s. Validar [nueve shards](../specs/redis-capacidad.md) y 12 tareas de proyección. Con 400.000 usuarios simultáneos medir conexiones, concentración de claves y memoria.
 
 Elegimos [RDS PostgreSQL Multi-AZ DB cluster con un writer](decisions/005-writer.md), dos réplicas y RDS Proxy. Para eventos especiales, congelar cambios de riesgo, ensayar la ráfaga con liquidación concurrente y revisar lag, margen de disco y cuotas de proveedores. Asignar guardia y verificar el [procedimiento de recuperación](../specs/resiliencia.md). Los fallos de estos eventos cuentan íntegramente en el mes.
 
-Mantener [24 tareas de Settlement](../specs/operacion-equipo.md#despacho-de-liquidaciones) durante 720 h. A diez slots por tarea quedan 160 tras perder una zona. Limitar a 150 rangos en vuelo y diez concesiones de 100 por ventana de 100 ms en el perfil base. Con diez segundos previos sin progreso, el 95 % llega en 57,5 s si se sostienen 10.000/s útiles.
+Mantener [24 tareas de Settlement](../specs/operacion-equipo.md#despacho-de-liquidaciones) durante 720 h. Diez puestos por tarea dejan 160 tras perder una zona. Usar como perfil fijo 12 rangos de 100 apuestas por ventana de 100 ms y 150 en vuelo globales. Con 12.000/s útiles y 10 s de preparación se llega al 95 % en 49,58 s y al total en 51,67 s. Dos cierres de 500.000 a la vez requieren 19.000/s para el primer plazo. Con 35 s adicionales sin writer harían falta 31.667/s incluso para uno. [Ambos escenarios incumplen](../specs/control-writer.md).
 
-[Ensayar 12.000/s](../specs/tasas.md) con doce rangos por ventana. El 95 % se adelanta a 49,6 s a cambio de subir a 156 sesiones medias, 24.000 transacciones/s y 48.000 eventos/s. Habilitar solo si se validan en AWS el p99, la disponibilidad y ambos plazos con carga simultánea. Usar 13.000/s para estrés. Reducir ante presión y alertar si la tasa segura queda por debajo de la necesaria.
+**Medido localmente.** En [dos corridas](../specs/fargate/README.md) con 30 conexiones de aceptación, 720.000 intentos directos a SQL y un cierre, el último pago se confirmó a los 43,27 y 44,45 s. Hubo 0 y 438 errores de aceptación. Limitar la espera antes del pool aisló a otras wallets en una prueba independiente. Falta medir estos controles juntos desde ALB en AWS.
+
+**Pendiente en AWS.** Validar el [perfil fijo](../specs/tasas.md) con 24.000 transacciones monetarias/s. A 5 y 8 ms de ocupación, las dos rutas suman 156 sesiones medias. Dos eventos por operación exigen 48.000 eventos/s y proponemos 62.400/s con margen de recuperación. Confirmar el p99 y los dos plazos con carga simultánea antes de habilitar el perfil.
 
 ### Qué se saturaría primero a 10×
 
-Con 120.000 apuestas y 2,4 millones de consultas/s, sin preparación se agotan las tareas de lectura y la capacidad de Redis. Con el mismo rendimiento harían falta 3.600 tareas. Validar cuotas y dividir el tráfico entre balanceadores si hace falta. Con un mercado en liquidación proyectamos 130.000 transacciones/s, 397 MB/s de WAL y 260.000 eventos/s. Medir espera del proxy, bloqueos, commit y atraso de CDC. Acotar conexiones antes de ampliar el writer. Distribuir wallets si persiste la saturación de escrituras independientes. [Ensayo local y plan de validación](../specs/escala.md).
+Sin preparación, la flota HTTP y Redis no absorben el salto. Una vez ampliados, el riesgo principal es el writer. A 120.000 apuestas/s más 12.000 liquidaciones/s se proyectan 132.000 transacciones/s, 696 sesiones medias de escritura y 402 MB/s de WAL. Debezium debe publicar 264.000 eventos/s durante el solapamiento con una sola tarea de captura. Atrasarse hace caer la frescura de Redis. Acotar el respaldo y medir CPU, commit, slot y espacio libre antes de escalar o distribuir wallets. [Cálculos y mitigaciones](../specs/escala.md).
 
 ## Fallos y recuperación
 

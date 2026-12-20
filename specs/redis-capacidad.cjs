@@ -4,7 +4,7 @@ const {round} = require('./costos.cjs')
 const {estimate} = require('./costos.cjs')
 const [skew=1.25,stress=1.2,sql=2400] = process.argv.slice(2).map(Number)
 assert.ok([skew,stress,sql].every(Number.isFinite) && skew>=1 && stress>=1 && sql>=0)
-const get=240000, changes=12000+10000
+const get=240000, changes=12000+require('./control-writer.cjs').fixed
 
 function sizing(n,replicas=1) {
   const rate=skew*stress/n
@@ -42,4 +42,4 @@ assert.equal(visible(43,42,null),43)
 assert.equal(sizing(6).totalUSD,23744.83)
 assert.equal(sizing(9).totalUSD,24690.91)
 assert.equal(interruption(9,3,5).GETexpuestos,400000)
-assert.equal(interruption(9,1,5).cambiosPendientes,12223)
+assert.equal(interruption(9,1,5).cambiosPendientes,13334)

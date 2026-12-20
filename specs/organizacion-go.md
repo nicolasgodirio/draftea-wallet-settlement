@@ -6,7 +6,7 @@ Implementar primero el camino de PlaceBet en el [árbol propuesto](../docs/archi
 
 ### Dependencias permitidas
 
-- El perfil PlaceBet construye el cliente PostgreSQL, verificador local de cuotas, caso de uso y adaptador HTTP. Reutilizar el pool entre solicitudes. Mantener identidad, plazos y transacción en el ámbito de la solicitud.
+- El perfil PlaceBet construye el cliente PostgreSQL, verificador local de cuotas, caso de uso y adaptador HTTP. Antes del pool, limitar por wallet a una operación activa y una en espera por proceso. Retirar esperas canceladas y liberar turnos en toda salida. Reutilizar el pool entre solicitudes. Mantener identidad, plazos y transacción en el ámbito de la solicitud.
 - `adapters/http/placebet` depende de `betting`. Autenticar y derivar el usuario de la sesión. Traducir el DTO a un comando, exigir clave de intención y mapear decisiones a respuestas. El adaptador desconoce las tablas.
 - `betting` depende de los tipos de `money`, `market` y `ledger`. Define el contrato que necesita para decidir. El adaptador `adapters/postgres/placement` lo implementa. Separar los adaptadores por operación evita importar accidentalmente infraestructura desde el dominio.
 - `money` representa unidades menores con enteros, controla desbordamientos y rechaza mezclas de moneda. `ledger` depende de `money`. Ambos desconocen los transportes, los proveedores y los casos de uso. Las reglas de retorno, redondeo y corrección de una apuesta pertenecen a `settlement`.

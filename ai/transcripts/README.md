@@ -1,7 +1,7 @@
 # Conversación de diseño
 
-[Exportación de Codex en JSON](codex.json). La lista `messages` conserva en orden el texto de las consultas, los avances visibles y las respuestas, desde la primera consulta hasta el momento de preparar la entrega. Incluye propuestas descartadas. Las rutas locales pertenecen a la conversación original.
+La [exportación de Codex](codex.json) conserva en orden el texto íntegro de los mensajes del usuario, avances visibles y respuestas de la conversación, incluidos los caminos descartados. Las rutas locales son parte del texto original.
 
-El corte incluye la revisión de concurrencia y las pruebas de C1 hasta la preparación del commit. Quedan fuera los mensajes posteriores al corte, los archivos adjuntos y las llamadas internas a herramientas. Los resultados que sustentan las decisiones se pueden consultar en [los ensayos](../../specs/README.md) y [la prueba de concurrencia](../../src/README.md).
+El corte incluye el cierre de la revisión, la entrega del primer ZIP final y el pedido de publicar los tres commits. Al incorporar estos últimos mensajes se actualizó el tercer commit y se regeneró el ZIP. Por eso el identificador de la entrega anterior sigue apareciendo en la conversación.
 
-La revisión posterior que unifica el despliegue en Fargate está resumida en [las notas](../notes.md). Sus [mediciones y scripts](../../specs/fargate/README.md) se conservan por separado.
+Quedan fuera los mensajes posteriores al corte, los adjuntos y las llamadas internas a herramientas. Ver también las [notas de colaboración](../notes.md) y los [ensayos reproducibles](../../specs/README.md).

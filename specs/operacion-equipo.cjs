@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict')
 const {estimate}=require('./costos.cjs')
 const market=500000, target=market*0.95, perRange=100
-const writes=10000, ranges=market/perRange
+const writes=require('./control-writer.cjs').fixed, ranges=market/perRange
 function deadline(delay){
   const remaining=60-delay
   return {demora_s:delay, pisoPorSegundo:remaining>0?Math.ceil(target/remaining):Infinity,
@@ -13,8 +13,8 @@ const {tasks}=estimate().usage
 const surviving=name=>tasks[name].peak*2/3
 console.table([5,10,12.5,15,30,60].map(deadline))
 assert.equal(ranges,5000)
-assert.equal(deadline(12.5).confirmadasEn60,target)
-assert.equal(deadline(15).confirmadasEn60,450000)
+assert.equal(deadline(12.5).confirmadasEn60,market)
+assert.equal(deadline(35).confirmadasEn60,300000)
 assert.ok(surviving('Settlement')*10>=150)
 assert.equal(surviving('PlaceBet')*500,12000)
 assert.equal(surviving('GetBalance')*1000,240000)
