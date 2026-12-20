@@ -2,7 +2,6 @@ package proof
 
 import (
 	"context"
-	_ "embed"
 	"fmt"
 	"os"
 	"testing"
@@ -11,16 +10,14 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-//go:embed proof.sql
-var setup string
-
-func TestWallet(t *testing.T) {
+func fixture(t *testing.T) (context.Context, *pgx.Conn, *pgx.Conn, *pgx.Conn) {
+	t.Helper()
 	dsn := os.Getenv("WALLET_TEST_DSN")
 	if dsn == "" {
 		t.Fatal("set WALLET_TEST_DSN to a disposable PostgreSQL database")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
+	t.Cleanup(cancel)
 	check := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -37,7 +34,7 @@ func TestWallet(t *testing.T) {
 	exec := func(c *pgx.Conn, sql string) { t.Helper(); _, e := c.Exec(ctx, sql); check(e) }
 	schema := fmt.Sprintf("wallet_proof_%d", time.Now().UnixNano())
 	exec(admin, "CREATE SCHEMA "+schema)
-	defer func() {
+	t.Cleanup(func() {
 		cleanup, stop := context.WithTimeout(context.Background(), 5*time.Second)
 		defer stop()
 		a.Close(cleanup)
@@ -45,12 +42,24 @@ func TestWallet(t *testing.T) {
 		if _, e := admin.Exec(cleanup, "DROP SCHEMA "+schema+" CASCADE"); e != nil {
 			t.Error(e)
 		}
-	}()
+	})
 	for _, c := range []*pgx.Conn{admin, a, b} {
 		exec(c, "SET search_path TO "+schema)
 		exec(c, "SET default_transaction_isolation TO 'read committed'")
 	}
-	exec(admin, setup)
+	exec(admin, Schema)
+	return ctx, admin, a, b
+}
+
+func TestWallet(t *testing.T) {
+	ctx, admin, a, b := fixture(t)
+	check := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	exec := func(c *pgx.Conn, sql string) { t.Helper(); _, e := c.Exec(ctx, sql); check(e) }
 	expect := func(c *pgx.Conn, sql, want string) {
 		t.Helper()
 		var got string
@@ -126,8 +135,9 @@ func TestWallet(t *testing.T) {
         FROM wallet`, "1000,9000,1,1")
 	t.Log("concurrent replay returned accepted with one reservation, journal entry and outbox row")
 
+	expect(a, "SELECT outcome FROM request_change(1,'close',0,'close')", "closed")
 	exec(a, "BEGIN")
-	exec(a, "UPDATE market SET accepting=false")
+	expect(a, "SELECT finish_change(1,1)", "closed")
 	race("SELECT place('E',500,'infinity')", "COMMIT", "closed")
 	expect(b, "SELECT place('F',500,'-infinity')", "accepted")
 	expect(admin, `SELECT concat_ws(',',available,held,seq,

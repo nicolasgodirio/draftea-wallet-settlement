@@ -1,118 +1,115 @@
-// Ensayo de exclusión entre admisión y aplicación. Usar PostgreSQL 16 de ensayo y pg 8.
-// WALLET_TEST_DSN debe apuntar a una base desechable. No implementa contabilidad ni SQS.
-const {Client} = require('pg')
-const assert = require('node:assert/strict')
-const {randomUUID} = require('node:crypto')
-const {setTimeout: pause} = require('node:timers/promises')
-const connectionString = process.env.WALLET_TEST_DSN
-assert(connectionString, 'Se requiere WALLET_TEST_DSN de ensayo')
-const schema = 'test_revision_'+randomUUID().replaceAll('-', '')
-const [admin, a, b] = Array.from({length:3},()=>new Client({connectionString,statement_timeout:8000}))
-async function one(c,sql){
-  return (await c.query(sql)).rows[0].value
-}
-// El primer participante ya tiene una transacción abierta. Confirmar solo
-// cuando se observe que la otra conexión espera un lock de la primera.
-async function race(sql,expected,finish='COMMIT'){
-  let waiting = b.query(sql).then(r=>r.rows[0].value,e=>e)
-  for(let i=0;i<200;i++){
-    if (await one(admin,'SELECT '+a.processID+' = ANY(pg_blocking_pids('+b.processID+')) AS value')){
-      await a.query(finish)
-      assert.equal(await waiting,expected)
-      return
+// Fallos deterministas de C1. Solo sobre PostgreSQL 16 desechable con pg 8.
+const {Client}=require('pg')
+const {readFileSync}=require('node:fs')
+const {randomUUID}=require('node:crypto')
+const {setTimeout:pause}=require('node:timers/promises')
+const assert=require('node:assert/strict')
+const connectionString=process.env.WALLET_TEST_DSN
+assert(connectionString,'Falta WALLET_TEST_DSN')
+const schema='recovery_'+randomUUID().replaceAll('-','')
+const clients=[]
+async function connect(){
+  const c=new Client({connectionString,statement_timeout:6000})
+  c.on('error',e=>{
+    if(!c.terminating || (e.code!=='57P01' && e.message!=='Connection terminated unexpectedly')) {
+      console.error(e); process.exitCode=1
     }
-    await pause(10)
-  }
-  throw Error('No se observó la espera entre sesiones')
+  })
+  await c.connect()
+  clients.push(c)
+  await c.query('SET search_path='+schema+',pg_catalog')
+  return c
 }
-async function run(){
-  try{
-    await Promise.all([a,b,admin].map(c=>c.connect()))
-    await admin.query('CREATE SCHEMA '+schema)
-    for (const c of [a,b,admin]) await c.query('SET search_path TO '+schema+'; SET default_transaction_isolation TO \'read committed\'')
-    await admin.query(`
-      CREATE TABLE market(id int PRIMARY KEY, rev int, disputed boolean);
-      INSERT INTO market VALUES(1,0,false);
-      CREATE TABLE evidence(rev int, content text, PRIMARY KEY(rev,content));
-      CREATE TABLE jobs(rev int PRIMARY KEY);
-      CREATE TABLE wallet(id int PRIMARY KEY);
-      INSERT INTO wallet VALUES(1),(2),(3);
-      CREATE TABLE bet(id int PRIMARY KEY, owner_id int REFERENCES wallet, last_rev int);
-      INSERT INTO bet VALUES(1,1,NULL),(2,2,NULL),(3,3,NULL);
-      CREATE TABLE effects(bet_id int, rev int, kind text, PRIMARY KEY(bet_id,rev));
-      CREATE UNIQUE INDEX first_effect ON effects(bet_id) WHERE kind='settled';
-
-      -- El input es un resultado completo, auténtico y dentro de plazo.
-      -- Si había disputa, una revisión mayor debe ser la resolución oficial.
-      CREATE FUNCTION receive(v int, body text, official boolean DEFAULT false) RETURNS text LANGUAGE plpgsql AS $$
-      DECLARE current_market market%ROWTYPE;
-      BEGIN
-        SELECT * INTO STRICT current_market FROM market WHERE id=1 FOR UPDATE;
-        INSERT INTO evidence VALUES(v,body) ON CONFLICT DO NOTHING;
-        IF v < current_market.rev THEN RETURN 'obsolete'; END IF;
-        IF (SELECT count(*) FROM evidence WHERE rev=v)>1 THEN
-          IF v=current_market.rev THEN UPDATE market SET disputed=true WHERE id=1; END IF;
-          RETURN 'conflict';
-        END IF;
-        IF v=current_market.rev THEN RETURN 'duplicate'; END IF;
-        IF current_market.disputed AND NOT official THEN RETURN 'hold'; END IF;
-        UPDATE market SET rev=v,disputed=false WHERE id=1;
-        INSERT INTO jobs VALUES(v);
-        RETURN 'admitted';
-      END $$;
-
-      CREATE FUNCTION apply_bet(bid int,v int) RETURNS text LANGUAGE plpgsql AS $$
-      DECLARE current_market market%ROWTYPE; prev int; kind text;
-      BEGIN
-        -- Una apuesta por wallet para este ensayo.
-        PERFORM 1 FROM wallet WHERE id=bid FOR NO KEY UPDATE;
-        SELECT * INTO STRICT current_market FROM market WHERE id=1 FOR SHARE;
-        IF current_market.rev<>v THEN RETURN 'obsolete'; END IF;
-        IF current_market.disputed THEN RETURN 'paused'; END IF;
-        SELECT last_rev INTO STRICT prev FROM bet WHERE id=bid AND owner_id=bid FOR UPDATE;
-        IF prev>=v THEN RETURN 'duplicate'; END IF;
-        kind:=CASE WHEN prev IS NULL THEN 'settled' ELSE 'corrected' END;
-        INSERT INTO effects VALUES(bid,v,kind);
-        UPDATE bet SET last_rev=v WHERE id=bid;
-        RETURN kind;
-      END $$;`)
-    const expect=async (c,expr,want)=>assert.equal(await one(c,'SELECT '+expr+' AS value'),want)
-    await expect(a,"receive(1,'win')",'admitted')
-    // Un efecto con lock compartido gana la carrera. La revisión espera al commit.
-    await a.query('BEGIN')
-    await expect(a,'apply_bet(1,1)','settled')
-    await race("SELECT receive(2,'loss') AS value",'admitted')
-    await expect(a,'apply_bet(2,1)','obsolete')
-    await expect(a,'apply_bet(2,2)','settled')
-    // La disputa gana la carrera contra una aplicación en vuelo.
-    await a.query('BEGIN')
-    await expect(a,"receive(2,'win')",'conflict')
-    await race('SELECT apply_bet(3,2) AS value','paused')
-    await expect(a,"receive(2,'loss')",'conflict')
-    await expect(a,'apply_bet(1,2)','paused')
-    await expect(a,"receive(3,'void')",'hold')
-    await expect(a,"receive(3,'void',true)",'admitted')
-    await expect(a,"receive(1,'other')",'obsolete')
-    await expect(a,"receive(3,'void')",'duplicate')
-    // Versión omitida, dos ejecuciones simultáneas, caída y reintento.
-    await a.query('BEGIN')
-    await expect(a,'apply_bet(1,3)','corrected')
-    await race('SELECT apply_bet(1,3) AS value','duplicate')
-    await a.query('BEGIN')
-    await expect(a,'apply_bet(3,3)','settled')
-    await race('SELECT apply_bet(3,3) AS value','settled','ROLLBACK')
-    await expect(a,'apply_bet(2,3)','corrected')
-    await expect(a,'apply_bet(2,2)','obsolete')
-    await expect(a,"(SELECT count(*)::int FROM jobs)",3)
-    await expect(a,"(SELECT count(*)::int FROM evidence WHERE rev=2)",2)
-    await expect(a,"(SELECT count(*)::int FROM bet WHERE last_rev=3)",3)
-    const effects=(await admin.query("SELECT bet_id,rev,kind FROM effects ORDER BY bet_id,rev")).rows
-    assert.deepEqual(effects.map(x=>Object.values(x)),[[1,1,'settled'],[1,3,'corrected'],[2,2,'settled'],[2,3,'corrected'],[3,3,'settled']])
-    console.table(effects)
-    console.log('OK. Cuatro esperas observadas, tres primeras liquidaciones, dos ajustes, todas en v3.')
-  } finally{
-    await Promise.allSettled([a.end(),b.end()])
-    try{await admin.query('DROP SCHEMA IF EXISTS '+schema+' CASCADE')} finally {await admin.end()}
+const one=async(c,expr)=>(await c.query('SELECT '+expr+' AS v')).rows[0].v
+async function blocked(admin,waiter,holder){
+  for(let i=0;i<300;i++){
+    if(await one(admin,holder.processID+'=ANY(pg_blocking_pids('+waiter.processID+'))'))return
+    await pause(3)
   }
+  throw Error('No se observó el bloqueo esperado')
 }
-run().catch(e=>{console.error(e);process.exitCode=1})
+const kinds={
+  close:{input:"0,'close'",expected:'closed',after:'closed'},
+  dispute:{input:"1,'loss'",expected:'conflict',after:'paused'},
+  correction:{input:"2,'loss'",expected:'admitted',after:'obsolete'}
+}
+async function main(){
+  const db=await connect(),h=await connect(),worker=await connect()
+  await db.query('CREATE SCHEMA '+schema)
+  for(const f of ['market','proof'])await db.query(readFileSync(__dirname+'/../src/'+f+'.sql','utf8'))
+  for(const [kind,{input,expected,after}] of Object.entries(kinds)){
+    const close=kind==='close'
+    const gen=close?1:2
+    const receive="request_change(1,'event',"+input+")"
+    const finish='finish_change(1,'+gen+')'
+    const attempt=(c,id)=>one(c,close?`place('p${id}',1,'infinity',${id})`:`apply_bet('p${id}',1)`)
+    for(const phase of ['before_commit','persisted','draining','drained','publishing','ack_lost']){
+      await db.query(`TRUNCATE market_command,settlement_job,market,decision,wallet,journal,outbox,effects;
+        INSERT INTO market(id) VALUES(1);
+        INSERT INTO wallet SELECT i,10000,0,1 FROM generate_series(1,5) i;
+        INSERT INTO journal SELECT id,1,'seed'||id,'cash','available',10000,-1 FROM wallet;`)
+      if(!close){
+        await db.query("SELECT place('p'||i,100,'infinity',i) FROM generate_series(1,5) i")
+        await one(db,"request_change(1,'initial',1,'win')")
+        await one(db,'finish_change(1,1)')
+      }
+      const writer=await connect()
+      if(phase==='draining'){
+        await h.query('BEGIN')
+        assert.equal(await attempt(h,1),close?'accepted':'settled')
+      }
+      if(phase==='before_commit')await writer.query('BEGIN')
+      assert.equal(await one(writer,'('+receive+').outcome'),expected)
+      let waiting
+      if(phase==='draining'){
+        waiting=one(writer,finish).catch(e=>e.code)
+        await blocked(db,writer,h)
+      }
+      if(phase==='drained')await writer.query('BEGIN; SELECT pg_advisory_xact_lock(731,1)')
+      if(phase==='publishing')await writer.query('BEGIN')
+      if(phase==='publishing'||phase==='ack_lost')assert.equal(await one(writer,finish),expected)
+      // Exclusivamente el backend creado por este ensayo.
+      writer.terminating=true
+      assert(await one(db,'pg_terminate_backend('+writer.processID+',3000)'))
+      if(waiting)assert.equal(await waiting,'57P01')
+      if(phase==='before_commit'){
+        assert.equal(await attempt(worker,2),close?'accepted':'settled')
+        assert.equal(await one(db,'(SELECT count(*) FROM pending_transition)'),'0')
+      }else{
+        assert.equal(await attempt(worker,2),phase==='ack_lost'?after:close?'closed':'frozen')
+      }
+      if(phase==='draining')await h.query('COMMIT')
+      // Solo antes del primer commit se necesita reentrega del proveedor.
+      if(phase==='before_commit')assert.equal(await one(db,'('+receive+').generation'),String(gen))
+      const pending=(await db.query('SELECT * FROM pending_transition')).rows
+      assert.equal(pending.length,phase==='ack_lost'?0:1)
+      for(const p of pending)assert.equal(await one(worker,`finish_change(${p.market_id},${p.generation})`),expected)
+      assert.equal(await one(db,'('+receive+').generation'),String(gen))
+      assert.equal(await one(db,finish),expected)
+      assert.equal(await attempt(worker,3),after)
+      assert.equal(await one(db,"(SELECT count(*) FROM market_command WHERE request_id='event' AND finished_at IS NOT NULL)"),'1')
+      assert.equal(await one(db,'(SELECT count(*) FROM settlement_job)'),String(close?0:kind==='dispute'?1:2))
+      assert.equal(await one(db,'(SELECT count(*) FROM pending_transition)'),'0')
+      const previous=phase==='draining'||phase==='before_commit'?1:0
+      assert.equal(await one(db,'(SELECT count(*) FROM outbox)'),String((close?0:5)+previous))
+      assert.equal(await one(db,'(SELECT count(*) FROM effects)'),String(close?0:previous))
+      console.log(kind,phase,'OK')
+    }
+  }
+  // Esperar la wallet no debe retener el exclusivo. La comprobación posterior
+  // debe usar el estado nuevo aunque la llamada empezó antes del aviso.
+  await db.query('INSERT INTO market(id) VALUES(2)')
+  await h.query('BEGIN; SELECT id FROM wallet WHERE id=4 FOR NO KEY UPDATE')
+  const p=one(worker,"place('queued',1,'infinity',4,2)")
+  await blocked(db,worker,h)
+  await one(db,"request_change(2,'stop',0,'close')")
+  assert.equal(await one(db,'finish_change(2,1)'),'closed')
+  await h.query('COMMIT')
+  assert.equal(await p,'closed')
+  console.log('OK: 18 interrupciones y carrera con wallet bloqueada')
+}
+main().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
+  const [db,...others]=clients
+  await Promise.allSettled(others.map(c=>c.end()))
+  if(db)try{await db.query('DROP SCHEMA IF EXISTS '+schema+' CASCADE')}finally{await db.end()}
+})

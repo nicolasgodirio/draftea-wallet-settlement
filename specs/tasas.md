@@ -2,6 +2,8 @@
 
 **Probaría 12.000/s como objetivo operativo.** Mantendría 10.000/s como referencia para los cálculos de la entrega y 13.000/s como prueba de estrés. Ninguna tasa está certificada en AWS. El límite global se elige antes del partido según la última prueba representativa y se reduce si peligra la aceptación.
 
+El ensayo local de tasas corresponde al diseño previo. Para aislar el costo del cambio de estado, ver [C1](c1/README.md). Repetir la mezcla completa con C1 en AWS.
+
 ## Tiempo disponible
 
 Un mercado con 500.000 apuestas, 10 s iniciales sin avance y tasa útil constante. El reloj arranca con el [primer resultado válido](revisiones.md). El tiempo al 95 % es 10 + 475.000 / tasa útil. Solo cuentan primeras liquidaciones confirmadas. El 100 % debe llegar en 300 s.

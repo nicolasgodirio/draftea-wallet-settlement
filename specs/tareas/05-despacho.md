@@ -8,7 +8,7 @@ Implementá DispatchRanges como servicio Go independiente de GetBalance y del in
 
 ## Entrega
 
-- Agregá `src/cmd/dispatchranges`, adaptadores PostgreSQL y SQS, y migración de rangos. Prepará configuración para dos tareas ARM de 0,5 vCPU y 1 GiB en zonas diferentes. Consultá el índice de pendientes cada segundo. No requieras líder permanente.
+- Agregá `src/cmd/dispatchranges`, adaptadores PostgreSQL y SQS, y migración de rangos. Prepará configuración para dos tareas ARM de 0,5 vCPU y 1 GiB en zonas diferentes. Consultá el índice de pendientes cada segundo. Recuperá [transiciones C1](../c1/README.md) en orden por mercado sin retener filas durante el drenaje. Reclamá solo trabajos activos. No requieras líder permanente.
 - En una transacción corta reclamá trabajo con vencimiento y generación. Generá páginas por ID estable, sin OFFSET, con hasta 100 apuestas del mercado cerrado. Persistí límites disjuntos, identidad única, avance y marca de fin de enumeración de modo atómico. Una generación vencida no puede avanzar el cursor. Permití despachar mientras se enumeran otros rangos.
 - Tras el commit enviá solo referencias de mercado, revisión y rango a SQS Standard. Si la respuesta se pierde, reenviá la misma identidad. Diferenciá enviado de liquidado. Recuperá rangos sin progreso, detené nuevas concesiones al apagar y respetá revisiones superadas. El rol del coordinador carece de permisos monetarios.
 - Implementá el [cupo global](../control-writer.md) compartido por ambos coordinadores, con tasa, límite de trabajo en vuelo y reacción a señales vencidas. Priorizá [apuestas abiertas](../revisiones.md) incluso en rangos mixtos, sin asumir orden de SQS. Limitá referencias en vuelo y preservá pendientes en cada relevo.

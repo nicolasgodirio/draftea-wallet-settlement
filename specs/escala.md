@@ -1,5 +1,7 @@
 # Escalabilidad a diez veces la carga
 
+El ensayo de filas de control corresponde al diseño anterior. La [decisión vigente](../docs/decisions/003-concurrencia.md) usa una única clave advisory por mercado.
+
 **Hipótesis.** El salto sin preparación satura la capacidad de Fargate y Redis para GetBalance. Si se prepara la entrada para 10×, el writer es el principal riesgo de latencia de PlaceBet. En paralelo, una captura de eventos insuficiente puede atrasar Redis y reenviar consultas al mismo writer. El orden de las saturaciones depende de capacidades que aún hay que medir.
 
 ## Demanda
@@ -35,7 +37,7 @@ Si Redis no puede servir el 1 % de las consultas, llegarían hasta 24.000 consul
 Desglosar la traza de PlaceBet en espera de conexión, wallet, mercado, sentencias y commit. Cruzar con [espera y límite de RDS Proxy](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.monitoring.html), CPU, I/O, WAL, retraso de réplicas y transacciones/s confirmadas.
 
 - Si crece la espera de pool con recursos libres, revisar sesiones fijadas y duración de transacciones. Si al subir conexiones cae la tasa confirmada, volver al último nivel estable.
-- Si domina la wallet, limitar peticiones simultáneas de esa clave. Si domina el mercado, ensayar 16 filas de control por mercado dentro del mismo writer. Cada aceptación bloquea una según su wallet. El cierre bloquea todas en orden y las actualiza en un commit. Verificar que el cierre también cumple su plazo.
+- Revisar la contención por wallet caliente en la fase de capacidad. Conservar una clave advisory por mercado mientras las mediciones de C1 no demuestren saturación de ese recurso.
 - Si domina el commit o WAL aun con claves uniformes, reducir índices y escrituras accesorias, probar más capacidad de almacenamiento y CPU y comparar Aurora. Si persiste la saturación por escrituras independientes, evaluar [grupos de wallets](resiliencia.md) con dueño único, cierre coordinado y CDC por origen. No repartir por mercado una wallet que puede apostar en varios a la vez.
 - Limitar workers por conexiones y operaciones en vuelo. Calcular cada segundo la tasa pendiente hasta 60 y 300 s por mercado. Tras 10 s sin progreso, diez mercados requieren 95.000/s agregadas para el primer plazo. Si excede la capacidad segura, avisar y preservar los trabajos pendientes sin comprometer la reserva de aceptación.
 

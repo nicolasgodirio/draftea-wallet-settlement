@@ -1,18 +1,16 @@
 # 003 · Concurrencia por wallet y corte del mercado
 
-**Propuesta.** En PostgreSQL usar READ COMMITTED, una fila por wallet y moneda y transacciones breves. La aceptación debe comprobar en el mismo orden fondos, vigencia y cierre aunque haya esperado a otro escritor.
+**Decisión C1.** En PostgreSQL READ COMMITTED, persistir la intención de cierre, disputa o corrección antes de drenar. Usar una clave de [advisory lock transaccional](https://www.postgresql.org/docs/16/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS) por mercado. Preferimos poder recuperar la pausa aunque cueste un commit adicional. El bloqueo de fila FOR SHARE permitió que nuevos lectores adelantaran al escritor bajo carga sostenida.
 
-| Estrategia | Dónde alcanza | Límite |
-|---|---|---|
-| UPDATE condicionado por saldo | Débito simple sobre una fila. PostgreSQL vuelve a evaluar el filtro tras esperar un cambio confirmado. | Falta coordinar el cierre del mercado y fijar cuándo se toma la decisión. |
-| Bloqueo explícito de la wallet y UPDATE condicionado | Permite verificar condiciones después de la espera y producir una sola decisión auditable. | Las operaciones sobre una misma wallet esperan turno. |
-| Versión optimista y reintento | Poca contención, trabajo barato de repetir. | Las colisiones amplifican la carga y pueden consumir la vigencia de la cuota. |
-| SERIALIZABLE con reintento completo | Invariantes entre conjuntos de filas sin un punto de coordinación natural. | Más abortos posibles. Requiere reintentos acotados y conserva la necesidad de idempotencia. |
+**Operación monetaria.** Resolver la idempotencia. Para trabajo nuevo tomar wallet con FOR NO KEY UPDATE, permiso compartido del mercado y después la apuesta. Leer el mercado en otra sentencia, con snapshot fresco tras adquirir el permiso. Si hay generaciones pendientes, cerrar la aceptación y diferir la liquidación. Verificar vencimiento con clock_timestamp(), revisión y disputa. Confirmar fondos condicionados, asiento, apuesta, decisión y outbox juntos. Conservar el permiso hasta el commit.
 
-**Orden elegido.** Reclamar la clave de intención. Bloquear la wallet con FOR NO KEY UPDATE y luego el mercado con FOR SHARE. Las aceptaciones comparten ese segundo bloqueo. El cierre actualiza el estado y confirma el trabajo pendiente en una transacción que jamás toma wallets. Así, esperar fondos no retiene el cierre. Usar clock_timestamp() tras ambas esperas para validar vigencia. Confirmar saldo, asiento, apuesta, decisión y outbox juntos.
+**Transición recuperable.** El ingreso serializa comandos por mercado, guarda evidencia y generación y confirma sin pedir el advisory. El finalizador toma primero el exclusivo, después la fila del mercado y jamás una wallet. Así drena las autorizaciones previas. Publica solo la siguiente generación y su trabajo en un commit. Mientras queden pendientes, la pausa continúa. Los coordinadores recorren pendientes y repiten tras fallo. Una disputa exige resolución oficial superior.
 
-**Costo y revisión.** El bloqueo compartido de una fila popular puede generar contención incluso entre lectores compatibles. Medir esperas y tiempo del cierre. Si domina, dividir la barrera de aceptación en filas por mercado y segmento de wallet. Cada apuesta toma una, y el cierre toma todas en orden en una transacción. Mantener una barrera única hasta medir ese problema.
+| Alternativa descartada | Motivo |
+|---|---|
+| FOR SHARE sobre la fila | Se mantuvo la espera hasta retirar el tráfico. |
+| Prioridad con advisory sin intención | Menor exposición inicial, pero el aborto del escritor liberó la pausa. |
+| Intención con 16 claves | Más coordinación. Una clave sostuvo unas 24.000 apuestas/s en la prueba local exploratoria. |
+| Intención y drenaje por horizonte MVCC | Una transacción ajena al mercado demoró el drenaje. |
 
-**Evidencia.** La [prueba de concurrencia](../../src/README.md) verifica las carreras básicas con sesiones reales. Quedan por medir el p99 con alta concentración por mercado y las interferencias de liquidación.
-
-PostgreSQL documenta el [aislamiento](https://www.postgresql.org/docs/16/transaction-iso.html), los [bloqueos](https://www.postgresql.org/docs/16/explicit-locking.html) y las [funciones de tiempo](https://www.postgresql.org/docs/16/functions-datetime.html).
+**Límites.** Desde la recepción hasta persistir la intención hay exposición sin cota garantizada. Medir tiempo, cantidad e importe por moneda. Acordar el instante vinculante y el riesgo aceptable con Draftea. [Pruebas y comparación](../../specs/c1/README.md). Revisar si se satura la clave o cambia el contrato.

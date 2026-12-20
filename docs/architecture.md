@@ -112,7 +112,7 @@ sequenceDiagram
     alt Clave fuera de plazo o decisión registrada
         D-->>B: Decisión previa, conflicto o consulta histórica
     else Intención nueva
-        D->>D: Bloquear wallet y después mercado
+        D->>D: Wallet, advisory compartido y lectura fresca
         D->>D: Validar apertura, vigencia y disponible
         alt Aceptada
             D->>D: Reserva, diario, apuesta, decisión y outbox
@@ -139,16 +139,18 @@ sequenceDiagram
     alt Duplicada o superada
         D-->>R: Registrar sin nuevo trabajo
     else Contradicción vigente
-        D-->>R: Pausar la revisión y conciliar
+        D-->>R: Persistir intención y pausar nuevos efectos
+        R->>D: Drenar y confirmar disputa
     else Requiere excepción
         D-->>R: Caso pendiente sin afectar saldos
     else Revisión admitida
-    D->>D: Fijar cierre inicial o sustituir revisión y trabajo
+    D-->>R: Confirmar intención durable
+    R->>D: Drenar con exclusivo y publicar estado y trabajo
     J->>D: Reclamar pendientes y persistir rangos con vencimiento
     J->>Q: Priorizar rangos con apuestas abiertas
     Q->>W: Entregar rango, posiblemente repetido
     loop Por apuesta
-        W->>D: Validar revisión, disputa y generación bajo bloqueo
+        W->>D: Wallet, advisory compartido y revalidación de estado
         D->>D: Si procede, liquidar o ajustar por diferencia una vez
         D-->>W: Confirmada, omitida o pendiente registrada
     end
@@ -157,7 +159,7 @@ sequenceDiagram
     end
 ~~~
 
-Dos coordinadores en zonas distintas descubren pendientes cada segundo. Persisten rangos antes de enviarlos y recuperan concesiones vencidas. El worker confirma una transacción por apuesta. Una revisión superior completa sustituye a la anterior. En disputa, exigir resolución oficial. Medir [primeras liquidaciones y convergencia](../specs/revisiones.md) por separado. Una excepción aprobada usa el [mismo flujo](decisions/004-liquidacion.md).
+Dos coordinadores en zonas distintas retoman [transiciones C1](decisions/003-concurrencia.md) y descubren pendientes cada segundo. Persisten rangos antes de enviarlos y recuperan concesiones vencidas. El worker confirma una transacción por apuesta. Una revisión superior completa sustituye a la anterior. En disputa, exigir resolución oficial. Medir [primeras liquidaciones y convergencia](../specs/revisiones.md) por separado. Una excepción aprobada usa el [mismo flujo](decisions/004-liquidacion.md).
 
 ## Fallo de un retiro tras el envío
 

@@ -3,7 +3,7 @@
 | Hueco o conflicto | Supuesto de trabajo | Pregunta para Draftea |
 |---|---|---|
 | Cuota y p99 < 400 ms | Cuota garantizada hasta vencer. Si vence antes de decidir, pedir nueva conformidad sin debitar. | ¿Qué instante rige? ¿Una suspensión revoca la garantía? |
-| Cierre concurrente | Se liquidan todas las apuestas aceptadas antes del cierre local. Luego se rechazan nuevas apuestas. | ¿Rige la hora local o la del proveedor si el aviso se demora? |
+| Cierre o relevo | Hay exposición entre aviso y commit de la intención. Sin cota temporal ni financiera garantizada. | ¿Qué instante rige? ¿Qué demora e importe se toleran por mercado y moneda? |
 | Reintentos tardíos | UUIDv7 estable por acción. Primer uso hasta 5 min, consulta de decisión hasta 7 días desde la clave. Después solo historial. | ¿Qué desfase de reloj y plazo de reintento requieren los clientes? |
 | Pagos y reintentos | Referencias estables. Mantener reserva ante dudas. Reenviar solo con idempotencia externa vigente. | ¿Cuánto dura la garantía? ¿Qué prueba el estado final? |
 | Orden y duplicados | Resultado completo y versionado. Una contradicción vigente pausa pagos de esa revisión. | ¿Hay consulta oficial y señal irrevocable por mercado? |

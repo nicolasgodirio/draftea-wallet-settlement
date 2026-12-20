@@ -9,6 +9,7 @@ Asumimos **99,95 % mensual de disponibilidad de PlaceBet durante eventos en vivo
 | Disponibilidad | Decisiones válidas en plazo / intentos elegibles al ingreso. Una aceptación requiere commit. Cuentan los rechazos legítimos, como fondos insuficientes. Son fallos los timeouts, límites de capacidad, errores internos o externos y cuotas vencidas por espera interna. Proponemos 1 s de plazo máximo de respuesta. |
 | Latencia | p99 < 400 ms del ingreso al ALB al inicio de la respuesta. Histograma por evento y fase de carga, desglosado por resultado. Publicar también p99 de aceptadas y número de timeouts. |
 | Liquidación inicial | Fijar el conjunto al cierre. Desde el primer resultado válido, contar una vez cada apuesta con primera liquidación confirmada. Exigir 475.000 de 500.000 en 60 s y todas en 300 s. Caídas, disputas y revisiones no reinician el reloj. |
+| [Corte C1](../specs/c1/README.md) | Medir aviso a intención, drenaje y finalización. Alertar por pausa envejecida o efecto obsoleto. Recuperar por mercado y generación. |
 | Correcciones | Informar [cobertura vigente](../specs/revisiones.md) en ambos cortes. Medir convergencia de cada corrección desde su propio resultado. Probar 95 % en 60 s y 100 % en 300 s como meta interna. Registrar revisiones superadas y su cobertura. |
 
 Usar la publicación si es fiable y reconstruible. En su defecto medir desde la primera llegada válida y declarar sin verificar el tramo externo. Separar demora de admisión y ejecución. Validar esta interpretación con Draftea.

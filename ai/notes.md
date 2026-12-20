@@ -18,6 +18,8 @@ Usé [Codex](transcripts/codex.json) para comparar alternativas, escribir prueba
 
 **Revisiones.** La revisión crítica detectó que exigir cobertura completa de una versión abandonada era imposible. [Simulamos una corrección](../specs/revisiones.md) tras 250.000 apuestas. Cambiar la prioridad duplicó las primeras liquidaciones al minuto. Verificamos en PostgreSQL que una disputa puede frenar un worker en vuelo.
 
+**Cierre.** Cuestioné si FOR SHARE permitía avanzar al escritor con carga continua. Los lectores adelantaron al cierre y a la disputa. Elegí [C1](../specs/c1/README.md) para recuperar la pausa tras una caída y acepté la exposición inicial.
+
 ## Alcance de la verificación
 
 La [prueba de Go](../src/README.md) confirmó que solo una de dos apuestas simultáneas de 80 MXN pudo reservar fondos sobre 100. Queda medir en AWS el p99 de aceptación, los plazos de liquidación y la recuperación de CDC durante un failover con carga.

@@ -2,7 +2,7 @@
 
 **Propuesta de ensayo.** Dimensionar por el tiempo de ocupación de PostgreSQL. Limitar a la vez la tasa de rangos y el trabajo en vuelo. Compartir el writer implica que el p99 puede aumentar aun con conexiones disponibles. La aceptación exige p99 servidor < 400 ms, disponibilidad mensual en vivo de 99,95 % y seguimiento de la diferencia respecto de una corrida sin liquidación.
 
-Las cifras siguientes describen el perfil base de 10.000/s. Para el [ensayo a 12.000 y 13.000/s](tasas.md) cambian el techo de despacho y el presupuesto de sesiones. Se conservan las mismas reglas de protección.
+La prueba de interferencia precede al [cambio de admisión C1](c1/README.md). Las cifras siguientes describen el perfil base de 10.000/s. Para el [ensayo a 12.000 y 13.000/s](tasas.md) cambian el techo de despacho y el presupuesto de sesiones. Se conservan las mismas reglas de protección.
 
 ## Sesiones necesarias
 

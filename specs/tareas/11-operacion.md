@@ -14,6 +14,7 @@ Entregá infraestructura declarativa, automatización de pruebas, tableros y pro
 
 ## Aceptación
 
+- [ ] Repetí la [comparación C1](../c1/README.md) y verificá la recuperación de una pausa durable.
 - [ ] El escenario sostiene 4.000 apuestas/s y 80.000 GET/s, sube 60 s a 12.000 y 240.000 y cierra otro mercado de 500.000. Medí p99 servidor de PlaceBet inferior a 400 ms, 475.000 primeras liquidaciones en 60 s y todas en 300 s desde el primer resultado válido. Invalidá la corrida si el generador se queda corto.
 - [ ] Repetí con los [tres perfiles de despacho](../tasas.md), manteniendo constante la aceptación. Compará ambos modos de lectura desde cola inactiva con igual presupuesto SQL y 150 entornos listos. Entregá las tres [métricas de cobertura](../revisiones.md) tras una corrección y una disputa, sin reiniciar el reloj.
 - [ ] Contra el [control sin liquidación](../control-writer.md) informá variación del p99, sesiones medias y máximas por carga, espera de conexión, tasa útil, tiempo de reacción y drenaje. Probá señales obsoletas y verificá los dos plazos incluso si hubo que frenar el despacho.
