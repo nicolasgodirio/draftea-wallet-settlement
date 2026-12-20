@@ -1,0 +1,24 @@
+# 04 · Cierre y admisión de revisiones
+
+Depende de 02
+
+## Objetivo
+
+Implementá el ingreso de resultados completos por mercado siguiendo el [ADR de liquidación](../../docs/decisions/004-liquidacion.md) y la [política de excepciones](../auditoria.md). Entregá el contrato de trabajo que requieren el coordinador y los workers.
+
+## Entrega
+
+- Creá `src/cmd/ingestresult`, el dominio de revisiones en `src/internal/settlement` y migraciones para recepción, contenido original, huella, versión admitida, caso excepcional y `settlement_job`. Diferenciá recepción, admisión y finalización.
+- Autenticá, guardá cada evidencia y serializá la admisión por mercado sin tomar wallets. Cierre, revisión y trabajo único por mercado y versión se confirman juntos antes de responder. Evitá una publicación directa obligatoria a SQS.
+- Conservá publicación, primer ingreso válido y primera recepción duradera. Fijá el vencimiento inclusivo 24 h después de la primera conciliación de cobertura inicial completa. Una revisión superior invalida la anterior. Aplicá las [reglas de disputa](../revisiones.md) sobre contenido normalizado.
+
+## Aceptación
+
+- [ ] Entregar v1, v3, v2, v3 idéntica deja v3 vigente y un solo trabajo por revisión admitida. Contenido incompatible para v3 conserva la discrepancia y bloquea su aplicación automática hasta resolverla.
+- [ ] Una apuesta que pierde la carrera contra el cierre se rechaza. Un fallo posterior al commit conserva la recepción y el trabajo sin depender del proveedor.
+- [ ] En el límite exacto se admite la corrección y un milisegundo después se abre un caso sin movimiento. Procesar tarde una recepción válida conserva su hora original.
+- [ ] Con v3 en disputa, repetir su contenido original no la habilita. Solo una versión superior con resolución oficial permite reanudar. Un conflicto de v1 no paraliza v3 válida.
+
+## Prueba
+
+Ejecutá `node specs/correcciones.cjs` como modelo. Probá en PostgreSQL dos ingresos simultáneos, una respuesta perdida y una revisión parcial superada. Entregá el esquema del trabajo y los estados que puede reclamar la tarea 05.
