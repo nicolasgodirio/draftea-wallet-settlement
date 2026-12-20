@@ -2,7 +2,7 @@
 
 ## Decisión y límites
 
-Mantener las Lambdas, el writer, Redis y Kafka compartidos. Suponemos usuarios con identidad global, una operación contable por combinación de país y moneda y liquidación en la moneda de la apuesta. Quedan fuera las conversiones, las transferencias entre libros y el uso de fondos de otro país para recuperar un faltante. Validar con Draftea las políticas locales y la posibilidad de compartir infraestructura antes del lanzamiento.
+Mantener los servicios de Fargate, el writer, Redis y Kafka compartidos. Suponemos usuarios con identidad global, una operación contable por combinación de país y moneda y liquidación en la moneda de la apuesta. Quedan fuera las conversiones, las transferencias entre libros y el uso de fondos de otro país para recuperar un faltante. Validar con Draftea las políticas locales y la posibilidad de compartir infraestructura antes del lanzamiento.
 
 | Alternativa | Cuándo alcanza | Consecuencia |
 |---|---|---|

@@ -8,7 +8,7 @@ Implementá PlaceBet y la actualización de mercado, incluida la carrera con cie
 
 ## Entrega
 
-- Agregá `cmd/placebet`, `cmd/marketupdate`, contratos HTTP, adaptadores Go y migraciones de mercado, apuesta e intención bajo `src/`. Usá un verificador local de garantías con proveedor de prueba. Conservá identidad, cuota exacta, regla, vencimiento e instante de decisión.
+- Agregá los perfiles PlaceBet y Markets de `cmd/wallet`, contratos HTTP, adaptadores Go y migraciones de mercado, apuesta e intención bajo `src/`. Usá un verificador local de garantías con proveedor de prueba. Conservá identidad, cuota exacta, regla, vencimiento e instante de decisión.
 - Autorizá al usuario. Resolvé la clave UUIDv7 en el writer, compará todos los términos originales y recuperá el mismo resultado ante commit incierto. Para una nueva decisión tomá wallet y advisory compartido, releé el mercado en otra sentencia, verificá que no haya transiciones pendientes y evaluá suspensión, frescura y tiempo real tras las esperas.
 - Confirmá reserva, decisión, apuesta, asiento, `bet.placed` y `balance.changed` con el mismo ID de operación. Devolvé el saldo y la secuencia del commit. Un rechazo registrado no mueve dinero.
 

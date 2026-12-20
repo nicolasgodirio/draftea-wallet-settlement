@@ -1,0 +1,1 @@
+mixed,get,1000,70,200,70000,0,0,1000.000,70.000,2.170,2.746,2.051,ops=90000 hits=89500 misses=500 err=0 peak=116 pool=1 wait_ms=4 cpu_ms=11720 rss_kib=18548,ops=160000 hits=159150 misses=850 err=0 peak=116 pool=1 wait_ms=4 cpu_ms=21885 rss_kib=18548

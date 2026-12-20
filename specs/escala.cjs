@@ -5,13 +5,13 @@ const {carga} = require('./dimensionar.cjs')
 const args=process.argv.slice(2).map(Number)
 if (args.length>3 || args.some(n=>!Number.isFinite(n)||n<=0)) throw Error('Usar hasta tres números positivos.')
 const [cdc=200000,msPlace=100,msGet=25]=args
-const concurrencia=(rate,ms)=>Math.ceil(Math.max(rate/10,rate*ms/1000))
+const {fleet}=require('./costos.cjs')
 function perfil(apuestas,mercados,msP=100,msG=25) {
   const consultas=20*apuestas
   const liquidaciones=10000*mercados
   const {eventos,sesiones,filas,wal}=carga(apuestas,liquidaciones)
   return {apuestas,consultas,liquidaciones,
-    lambdaPlace:concurrencia(apuestas,msP),tareasGET:3*Math.ceil(consultas/2000),enCursoGET:Math.ceil(consultas*msG/1000),
+    tareasPlace:fleet(apuestas,500),enCursoPlace:Math.ceil(apuestas*msP/1000),tareasGET:3*Math.ceil(consultas/2000),enCursoGET:Math.ceil(consultas*msG/1000),
     sesiones,filas,eventos,walMBs:+wal.toFixed(3)}
 }
 function atraso(mercados,capacidad) {
@@ -37,7 +37,8 @@ assert.equal(perfil(12000,1).eventos,44000)
 assert.equal(perfil(120000,1).walMBs,396.581)
 assert.equal(perfil(120000,10).sesiones,1400)
 assert.equal(perfil(120000,10).walMBs,630.662)
-assert.equal(perfil(120000,10,150).lambdaPlace,18000)
+assert.equal(perfil(120000,10,150).enCursoPlace,18000)
+assert.equal(perfil(120000,1).tareasPlace,360)
 assert.equal(perfil(120000,1).tareasGET,3600)
 assert.equal(perfil(120000,1).enCursoGET,60000)
 assert.equal(atraso(1,200000).pendientes,3400000)

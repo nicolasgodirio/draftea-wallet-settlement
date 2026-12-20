@@ -1,14 +1,15 @@
 // Demanda hipotética, no benchmark. node redis-capacidad.cjs [sesgo] [factor de prueba] [límite SQL/s]
 const assert = require('node:assert/strict')
 const {round} = require('./costos.cjs')
-const {compare,production,readers} = require('./costos-hibrida.cjs')
+const {estimate} = require('./costos.cjs')
 const [skew=1.25,stress=1.2,sql=2400] = process.argv.slice(2).map(Number)
 assert.ok([skew,stress,sql].every(Number.isFinite) && skew>=1 && stress>=1 && sql>=0)
 const get=240000, changes=12000+10000
-const service=compare(1000)
+
 function sizing(n,replicas=1) {
   const rate=skew*stress/n
-  const {redis,total}=production(service,n,readers.max,replicas)
+  const {cost,total}=estimate({shards:n,replicas})
+  const redis=cost['ElastiCache Redis']
   // 512 B de respuesta y 512 B replicados por cambio, sin overhead de red.
   return {shards:n,replicas,GET:Math.ceil(get/n),CDC:Math.ceil(changes/n),
     GETprueba:Math.ceil(rate*get),scriptsPrueba:Math.ceil(rate*(changes+sql)),
@@ -38,7 +39,7 @@ assert.equal(visible(41,42,43),43)
 assert.equal(visible(41,0,null),41)
 assert.equal(visible(null,42,null),null)
 assert.equal(visible(43,42,null),43)
-assert.equal(sizing(6).totalUSD,23610.87)
-assert.equal(sizing(9).totalUSD,24556.95)
+assert.equal(sizing(6).totalUSD,23744.83)
+assert.equal(sizing(9).totalUSD,24690.91)
 assert.equal(interruption(9,3,5).GETexpuestos,400000)
 assert.equal(interruption(9,1,5).cambiosPendientes,12223)

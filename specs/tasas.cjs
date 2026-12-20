@@ -4,7 +4,7 @@ const {readFileSync} = require('node:fs')
 const {join} = require('node:path')
 const {carga} = require('./dimensionar.cjs')
 const {estimate,charge,hours,round} = require('./costos.cjs')
-const {production,compare} = require('./costos-hibrida.cjs')
+
 const rates = [10000,12000,13000]
 const rows = rates.map(rate=>{
   const {sesiones,filas,wal,eventos} = carga(12000,rate)
@@ -30,12 +30,7 @@ console.table([0,...rates].map(rate=>{
   }
   return {rate,p99SQL:stats(4).median,p99Programado:stats(5).median,peorP99Programado:stats(5).max}
 }))
-const baseline = compare(1000)
-const peak = baseline.baseline.usage.horasPC
-const budget = production(baseline).total
-const extra = charge('sqsPoller',hours)+charge('provisionedIdle',10*3600*peak)
-const db = estimate({largeDB:true}).total-estimate().total
-console.log({peak,USD:round(budget),tresLectoresEnPico:round(charge('sqsPoller',3*peak)),
-  tresLectoresSiempre:round(charge('sqsPoller',3*hours)),lectorYDiezEntornos:round(extra),dbYProxy:round(db)})
-assert.equal(round(extra),15.66)
+const base=estimate()
+const db=estimate({largeDB:true}).total-base.total
+console.log({USD:round(base.total),dbYProxy:round(db),tareas:base.usage.tasks.Settlement.peak})
 assert.equal(round(db),4680)

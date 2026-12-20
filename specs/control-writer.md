@@ -15,22 +15,21 @@ Para cada carga usar tasa de intentos que llegan al writer × tiempo medio con s
 | Respaldo de saldo, techo global | 2.400 | 2 ms | 4,8 | 7 |
 | Subtotal | | | 144,8 | 189 |
 
-Redondear cada fila hacia arriba. Con 360 tareas a seis recargas/s el [techo operativo](redis-capacidad.md#procedimiento-de-failover) baja a 2.160/s y el subtotal a 188. CDC evita sumar los 440 lotes/s de confirmación del modelo de polling. Añadir pagos, ingreso, coordinadores, pendientes, mantenimiento y administración según medición. Reservar espacio fuera del proxy para conexiones directas, incluida replicación. **189 es un subtotal para diseñar el ensayo.** No fijar `max_connections` ni el límite del proxy con ese número.
+Redondear cada fila hacia arriba. Con 360 tareas a seis recargas/s el [techo operativo](redis-capacidad.md#procedimiento-de-failover) baja a 2.160/s y el subtotal a 188. CDC evita sumar los 440 lotes/s de confirmación del modelo de polling. Añadir pagos, Markets, concesiones, pendientes, mantenimiento y administración según medición. Reservar espacio fuera del proxy para conexiones directas, incluida replicación. **189 es un subtotal para diseñar el ensayo.** No fijar `max_connections` ni el límite del proxy con ese número.
 
 - Duplicar las medias a 10 y 16 ms lleva la demanda calculada a 371 con respaldo. Esa cifra describe una demanda insatisfecha. A 16 ms por transacción, 150 workers en serie solo pueden completar 9.375/s aun sin overhead. Aumentar conexiones por sí solo no recupera el primer minuto.
-- Las 1.500 ejecuciones preparadas de PlaceBet y 150 de SettleRange son capacidad de cómputo. Reutilizar un cliente pgx por entorno Lambda con una operación SQL en vuelo. Liberar la conexión al terminar cada operación. Verificar en particular que el adaptador no retenga una transacción durante todo el rango. En Fargate limitar el conjunto de pools, incluidos despliegues.
+- Como ensayo de máximos de conexiones cliente, 36 tareas de aceptación × 5, 24 de liquidación × 10 y 360 de lectura × 1 de respaldo suman 780, sin pagos, control ni despliegues. Abrir respaldo bajo demanda. El proxy multiplexa según uso y fijación. El cupo global de 150 rangos limita actividad, pero no cierra sesiones ociosas.
 - Los presupuestos por carga son objetivos de ocupación, sin reserva física garantizada por el proxy compartido. Mantener roles separados. Acotar desde el origen las recargas y los trabajos secundarios. Ensayar el peor caso con 150 workers activos aunque se esperen 80 sesiones de liquidación ocupadas en promedio. Si 150 comprometen la aceptación, bajar el techo de rangos activos y medir de nuevo.
 - Barrer límites con la base envejecida y observar la primera degradación de PlaceBet o de commits útiles. Comparar conexiones físicas, prestadas, fijadas y `MaxDatabaseConnectionsAllowed`. Para configurar el proxy, [AWS recomienda al menos 30 % sobre el máximo reciente observado](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy-connections.html). Distinguir esa comprobación del margen ilustrativo aplicado aquí a medias. Investigar [sesiones fijadas](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy-pinning.html) y esperas antes de subir límites. Si falta aislamiento aun con cuotas, evaluar un proxy dedicado para operaciones secundarias con límite propio. CPU, disco y WAL continuarían compartidos.
 
 ## Despacho sin ráfagas
 
-Los dos coordinadores de Fargate comparten un único cupo de **100 rangos completos/s** de hasta 100 apuestas, inicialmente para un cierre. Enviar los 5.000 mensajes juntos deja al coordinador sin control sobre la presión posterior. Un mensaje entregado tampoco acredita que se hayan hecho 100 commits útiles.
+Settlement comparte un cupo por flota. Cada réplica pide hasta sus slots libres. Usar el reloj del writer, con diez concesiones por 100 ms en la referencia y doce en el objetivo de ensayo. Una ventana fija permite ráfagas entre dos intervalos. Medir la concentración subsegundo y escalonar inicios. Respetar un máximo de 150 rangos vigentes entre todos los mercados, incluso durante despliegues.
 
-1. Preparar antes del evento un techo seguro según la [prueba mixta](latencia.md). Usar 100 rangos/s solo si ya se validaron a la carga de aceptación prevista. Al cerrar, descubrir el trabajo cada segundo y distribuir las concesiones del cupo durante ese segundo.
-2. En una transacción corta, consumir del presupuesto global de una ventana de 100 ms del reloj del writer y reclamar rangos pendientes. Con 100 rangos/s hay diez por ventana **entre ambas tareas**. Para tasas fraccionarias por ventana repartir el resto de forma determinista. Expirar permisos ociosos sin acumular crédito. Registrar la decisión de tasa una vez por segundo con actualización condicional. El contador se toca por lote de concesiones, nunca por apuesta. Liberar la conexión antes de SQS.
-3. Limitar además los rangos en vuelo, incluidos los enviados sin terminar. Ensayar un máximo global de 150 para cubrir transporte y ejecución. Si un rango ocupa el cupo 1,5 s, se necesitan los 150 para sostener 100/s. Medir la duración completa hasta liberar la concesión. Los [lectores provisionados](operacion-equipo.md#despacho-de-liquidaciones) y los entornos disponibles también limitan la tasa.
-4. Al recibir la referencia, reclamar un único ejecutor vigente del rango en SQL. Verificar generación, vigencia, estado de pausa y [revisión](revisiones.md) al contabilizar cada apuesta. En una pausa, terminar la transacción ya iniciada y guardar el resto como pendiente antes del acuse. Sin acceso a PostgreSQL, dejar que SQS reentregue. Recuperar concesiones vencidas incrementando generación. Los reenvíos consumen el cupo de transporte y nunca vuelven a sumar un efecto ya confirmado.
-5. Priorizar abiertas y reintentos que bloquean el cierre. Solo usar holgura para ajustes. Ante varios mercados compartir el techo global y ordenar por plazos cercanos. Verificar la demanda acumulada de todos los vencimientos, evitando asignar el mismo margen a dos mercados.
+1. Descubrir trabajo activo y materializar páginas con límites persistidos. Usar la revisión y el conjunto de cierre. Priorizar iniciales y acotar la espera de pendientes.
+2. Tomar presupuesto y después rangos elegibles con SKIP LOCKED en una sola transacción breve. Contabilizar también las reasignaciones. Confirmar generación y vencimiento, liberar locks y conexión. Nunca conceder por un sondeo vacío.
+3. Por apuesta validar el token sin tomar el presupuesto, luego wallet, permiso C1 y apuesta. Releer estado. Una concesión no autoriza dinero. En pausa guardar los restantes antes de liberar el rango. La reasignación debe esperar a los efectos ya protegidos y rechazar tokens viejos.
+4. Confirmar con la generación vigente. Un vencimiento no borra pendientes ni invalida commits anteriores. Verificar cobertura contra IDs y reservar capacidad de recuperación. [Prueba de referencia](fargate/README.md).
 
 ## Decisión cada segundo
 
@@ -39,15 +38,15 @@ Sea I el total de apuestas distintas con primera liquidación confirmada, N el c
 - Hasta el segundo 60, (ceil(0,95 × N) − I) / (60 − t).
 - Hasta el segundo 300, (N − I) / (300 − t).
 
-Al vencer un plazo registrar el resultado y retirarlo del cálculo. Medir la tasa efectiva por primeras liquidaciones confirmadas en ventanas cortas, con progreso por rango y conciliación al corte. Descontar huecos, reenvíos, ajustes y tiempo de reacción. Si la tasa necesaria excede la segura, alertar enseguida y mantener el límite. La urgencia no autoriza saturar el escritor.
+Al vencer un plazo registrar el resultado y retirarlo del cálculo. Medir la tasa efectiva por primeras liquidaciones confirmadas en ventanas cortas, con progreso por rango y conciliación al corte. Descontar huecos, repeticiones, ajustes y tiempo de reacción. Si la tasa necesaria excede la segura, alertar enseguida y mantener el límite. La urgencia no autoriza saturar el escritor.
 
 Con diez segundos sin avance se requieren 9.500 primeras/s. A 10.000/s quedan 25.000 operaciones de margen en el primer minuto. Al segundo 35 con 250.000 iniciales se necesitan 9.000/s. Con 475.000 al segundo 60 se necesitan 105/s hasta el segundo 300. Conservar capacidad para el último pendiente.
 
 ### Señales y reacción propuesta
 
-Medir en la aplicación la duración de la llamada a PostgreSQL, la espera de pool y los timeouts. Medir el p99 de PlaceBet de extremo a extremo y por separado el p99 de aceptadas. Comparar con el control sin liquidación y vigilar también rechazos técnicos. Una Lambda que tarda 100 ms de media ya ocupa 1.200 de las 1.500 ejecuciones a 12.000/s. A 125 ms se consume todo ese margen antes de considerar dispersión.
+Medir en la aplicación la duración de la llamada a PostgreSQL, la espera de pool y los timeouts. Medir el p99 de PlaceBet de extremo a extremo y por separado el p99 de aceptadas. Comparar con el control sin liquidación y vigilar también rechazos técnicos. A 100 ms medios y 12.000/s hay 1.200 solicitudes en curso. El promedio no determina el p99.
 
-Usar tiempos recientes de los propios coordinadores al reclamar trabajo, espera y edad de transacciones en el writer y ritmo de commits como señales rápidas. Medir el retraso de los histogramas de aplicación antes de usarlos para tomar decisiones. Agregar muestras por ventana, nunca promediar percentiles. [Las métricas nativas de RDS Proxy](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.monitoring.html), incluida la espera de préstamo, tienen granularidad de un minuto. Usarlas para diagnóstico y calibración. El p99 del ALB verifica el objetivo de servicio.
+Usar tiempos recientes de las réplicas de Settlement al reclamar trabajo, espera y edad de transacciones en el writer y ritmo de commits como señales rápidas. Medir el retraso de los histogramas de aplicación antes de usarlos para tomar decisiones. Agregar muestras por ventana, nunca promediar percentiles. [Las métricas nativas de RDS Proxy](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.monitoring.html), incluida la espera de préstamo, tienen granularidad de un minuto. Usarlas para diagnóstico y calibración. El p99 del ALB verifica el objetivo de servicio.
 
 | Condición de ensayo | Respuesta global |
 |---|---|
@@ -70,7 +69,7 @@ Desde la raíz, `node specs/control-writer.cjs` calcula sesiones, simula cambios
 | Pausa de 1 s y recuperación desde 50 | 452.500 | 62,25 s | 64,75 s |
 | Solo 94 % de capacidad útil | 470.000 | 60,53 s | 63,19 s |
 
-La recuperación también consume margen. Ensayar reacción tardía, mensajes ya entregados, caída de un coordinador, wallets calientes y ajuste de la revisión en vuelo. Publicar el incumplimiento aunque se recupere el segundo plazo.
+La recuperación también consume margen. Ensayar reacción tardía, rangos en curso, caída de una réplica, wallets calientes y ajuste de la revisión en vuelo. Publicar el incumplimiento aunque se recupere el segundo plazo.
 
 ## Ensayo local de interferencia
 

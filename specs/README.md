@@ -26,7 +26,7 @@ node specs/prompt.cjs --revision 01
 | [02 · Apuestas](tareas/02-apuestas.md) | 01 | Dos intentos concurrentes no gastan los mismos fondos. |
 | [03 · Pagos](tareas/03-pagos.md) | 02 | Un pago confirmado con respuesta perdida se aplica una vez. |
 | [04 · Resultados](tareas/04-resultados.md) | 02 | Una revisión vieja no reemplaza una nueva. |
-| [05 · Despacho en Fargate](tareas/05-despacho.md) | 04 | Dos coordinadores recuperan 5.000 rangos sin huecos. |
+| [05 · Concesiones SQL](tareas/05-despacho.md) | 04 | Varias réplicas de Settlement recuperan 5.000 rangos sin huecos. |
 | [06 · Liquidación](tareas/06-liquidacion.md) | 03, 05 | Recuperación tras 250.000 commits y corrección tras retiro. |
 | [07 · Eventos](tareas/07-eventos.md) | 01 | El replay conserva secuencias e identidad. |
 | [08 · Saldos](tareas/08-saldos.md) | 02, 07 | Una promoción de Redis nunca hace retroceder la sesión. |
@@ -41,13 +41,14 @@ Para el [equipo de seis](operacion-equipo.md), la pareja de dinero lleva 01–03
 ## Qué se puede verificar hoy
 
 - `node specs/prompt.cjs --check` comprueba estructura de las fichas, referencias locales, orden de dependencias y generación de prompts. No ejecuta un agente.
-- `node specs/prompt.cjs --modelos` corre los modelos locales sin PostgreSQL, AWS ni dependencias externas. Incluye los modelos de [revisiones](revisiones.md), [lectura de SQS](operacion-equipo.md#despacho-de-liquidaciones), capacidad y costos. Cada archivo también se ejecuta por separado.
+- `node specs/prompt.cjs --modelos` corre los modelos locales sin PostgreSQL, AWS ni dependencias externas. Incluye los modelos de [revisiones](revisiones.md), [concesiones por flota](operacion-equipo.md#despacho-de-liquidaciones), capacidad y costos. Cada archivo también se ejecuta por separado.
 - Para integración usá Go 1.25 o superior y una instancia PostgreSQL 16 desechable. Configurá `WALLET_TEST_DSN` en el entorno y ejecutá `(cd src && go test -v -count=1 ./...)`. La [prueba de permisos y archivo](seguridad-e-idempotencia.md) requiere privilegios de laboratorio y usa ROLLBACK. Para las carreras de liquidación ejecutá `node specs/revisiones-pg.cjs` con pg 8 y permiso de crear esquemas. El [ensayo de CDC](outbox.md) requiere una base exclusiva, pg 8 y replicación lógica. Los ensayos que crean objetos persistentes necesitan una base limpia por corrida.
 - Para probar el [corte de mercado C1](c1/README.md), ejecutar sus pruebas de recuperación y carga contra PostgreSQL 16 exclusivo.
 - Para [comparar las tres tasas de liquidación](tasas.md) usá `node specs/tasas.cjs`. El cálculo incluye los resultados guardados.
 - Para el [ensayo local de interferencia](control-writer.md) ejecutá `node specs/mezcla-writer.cjs` en una base exclusiva de PostgreSQL 16 con WAL lógico y pg 8. Para simular el despacho sin conexión usá `node specs/control-writer.cjs`.
-- Las mediciones en AWS quedan pendientes. El [plan de carga](latencia.md) y el [procedimiento de incidentes](resiliencia.md) explican qué recolectar. El [presupuesto de referencia](costos.md) corresponde a GetBalance en Lambda. Para la decisión adoptada usá [la híbrida](costos-hibrida.md) y [nueve shards](redis-capacidad.md).
+- Las mediciones en AWS quedan pendientes. El [plan de carga](latencia.md) y el [procedimiento de incidentes](resiliencia.md) explican qué recolectar. El [presupuesto de Fargate](costos.md) incluye [nueve shards](redis-capacidad.md) y liquidación todo el mes.
+- Para verificar los [resultados de capacidad](fargate/README.md), ejecutá `python3 specs/fargate/comprobar.py specs/fargate/resultados`. Para repetirlos, `bash specs/fargate/reproducir.sh` usa Docker local.
 
 ## Ejemplo de revisión de la tarea 05
 
-Con 04 ya implementada, ejecutá `node specs/prompt.cjs 05`. El entregable tiene que distinguir un rango lógico de sus posibles reenvíos físicos. Para revisarlo, usá `node specs/prompt.cjs --revision 05` y el diff. Pedí la evidencia del caso en que se pierde la confirmación de SQS después del envío. El segundo coordinador debe poder recuperar el mismo rango sin permitir que el primero sobrescriba el avance. La comprobación de un solo efecto monetario corresponde a 06 y el plazo de 60 segundos a 11.
+Con 04 ya implementada, ejecutá `node specs/prompt.cjs 05` y revisá con `node specs/prompt.cjs --revision 05`. Pedí evidencia de que un proceso que retoma la ejecución tras perder su concesión no puede cerrar el rango de su sucesor. La comprobación de un solo efecto monetario corresponde a 06 y el plazo de 60 segundos a 11.

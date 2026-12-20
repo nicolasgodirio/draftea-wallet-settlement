@@ -8,7 +8,7 @@ Implementá el [contrato de lectura por versión](../lecturas-saldo.md) de acuer
 
 ## Entrega
 
-- Agregá `src/cmd/balanceapi` en Fargate y `src/cmd/projectbalance` en Lambda. Compartí el adaptador Redis de escritura condicional. Usá el ID global de wallet, moneda y comparación de bigint sin conversión a flotante. Una versión anterior o repetida no refresca el TTL.
+- Agregá los perfiles GetBalance y ProjectBalance en Fargate. Compartí el adaptador Redis de escritura condicional. Usá el ID global de wallet, moneda y comparación de bigint sin conversión a flotante. Una versión anterior o repetida no refresca el TTL.
 - Autorizá al titular antes del GET. Verificá versión mínima y frescura. Agrupá lecturas de la misma wallet, revalidá cada mínimo y limitá la suma de respaldos SQL sin depender de Redis, incluidos despliegues. Al agotar el permiso, devolvé 503 con Retry-After. El POST ya entrega saldo y secuencia.
 - Implementá cliente de clúster, pools acotados, aislamiento de slots, redescubrimiento y recarga de script tras promoción. Documentá recuperación de eventos cuyo offset ya avanzó y medí acierto útil, desfase, errores y presión en el writer.
 

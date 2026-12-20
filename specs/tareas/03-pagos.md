@@ -8,7 +8,7 @@ Implementá el contrato de [pagos](../pagos.md) y los [retiros inciertos](../../
 
 ## Entrega
 
-- Implementá `internal/payments`, `cmd/paymenthook`, `cmd/withdraw`, `cmd/sendwithdrawal` y `cmd/reconcile` bajo `src/`. Separá recepción, reserva, despacho y conciliación mediante permisos. Guardá identidad económica, evidencia y estado del trabajo en PostgreSQL.
+- Implementá `internal/payments`, los perfiles PaymentHook, Withdraw, SendWithdrawal y Reconcile de `cmd/wallet` bajo `src/`. Separá recepción, reserva, despacho y conciliación mediante permisos. Guardá identidad económica, evidencia y estado del trabajo en PostgreSQL.
 - Deducí el libro desde la cuenta verificada. Un depósito confirmado tiene una sola acreditación por proveedor, cuenta e ID de pago. Para retiros vinculá autorización, importe y destino a la intención. Persistí la reserva y la orden antes de responder 202.
 - Compartí la transición terminal entre webhook, consulta y extracto. Ante incertidumbre conservá reserva y referencia. Condicioná todo reenvío a la garantía contractual todavía válida. Documentá discrepancias y cómo reanudar el conciliador.
 

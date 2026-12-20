@@ -54,8 +54,8 @@ if (args.length===0 || (mode==='--lista' && args.length===1)) {
   }
   console.log(tasks.size+' tareas y '+2*tasks.size+' prompts validados. Dependencias en orden y referencias locales presentes.')
 } else if (mode==='--modelos' && args.length===1) {
-  for(const name of ['auditoria','correcciones','plazos-revisiones','lectores-sqs','control-writer','tasas','pagos','lecturas-saldo','dimensionar','disponibilidad','escala',
-                      'costos','costos-hibrida','redis-capacidad','operacion-equipo']){
+  for(const name of ['auditoria','correcciones','plazos-revisiones','control-writer','tasas','pagos','lecturas-saldo','dimensionar','disponibilidad','escala',
+                      'costos','redis-capacidad','operacion-equipo']){
     execFileSync(process.execPath,[path.join(__dirname,name+'.cjs')],{stdio:'inherit'})
     console.log('OK '+name)
   }

@@ -1,28 +1,14 @@
-# 001 · Ejecución del núcleo de apuestas y wallet
+# 001 · Monolito modular Go en ECS Fargate
 
-**Decisión adoptada.** GetBalance y DispatchRanges usan servicios Go independientes en Fargate. Los movimientos de dinero y el consumo de eventos se ejecutan en Lambda. Un [monorepo con un módulo Go](../architecture.md) permite revisar juntos cambios contables y desplegar por operación. El equipo mantiene dos formas de despliegue.
+**Decisión.** Una imagen y un binario con nueve perfiles de servicio independientes y dos perfiles programados. Un solo esquema de despliegue parametrizado para seis ingenieros. Cada proceso arranca un perfil, con rol de tarea, usuario SQL, secretos, pools y escalado propios. Ver [límites](../architecture.md) y [capacidad](../../specs/costos.md).
 
-## Qué exige el problema
-
-La aceptación confirma intención, cuota, apuesta, reserva y eventos en una transacción. Diferir la reserva permitiría gastar dos veces.
-
-## Opciones
-
-| Criterio | Lambda por operación con módulos comunes | API persistente en Fargate |
+| Alternativa | Qué aporta | Por qué la descartamos |
 |---|---|---|
-| Despliegue | Aísla cambios por operación. Actualizar reglas compartidas requiere coordinar versiones. | Una versión por despliegue de escritura. Un error puede afectar varias operaciones. |
-| Ráfaga de 60 s | Escala por función. Hay que verificar cuotas y capacidad inicializada para el p99. | Preparar réplicas antes del partido y mantener margen durante el evento. |
-| PostgreSQL | Limitar concurrencia y evaluar RDS Proxy. | Limitar conexiones por réplica y presupuestar el máximo total, incluso durante despliegues. |
-| Liquidación | SQS con lotes idempotentes. Dimensionar consumidores preparados y limitar su presión sobre la base. | Workers listos antes del resultado. Control directo del paralelismo y del pool. |
+| Un proceso para toda la aplicación | Menos despliegues | Un aluvión de GET podría retrasar cierres. Unificar permisos de reserva, envío y confirmación de pagos amplía el impacto de un fallo. |
+| Lambda para dinero y Fargate para lectura y coordinación | Escalado por función y concurrencia reservada | Ya operamos Fargate. Mantener dos runtimes, adaptadores y mecanismos de escalado complica guardias, pruebas y control de conexiones. |
+| Migrar solo PlaceBet | Menor estimación de cómputo en la comparación original | Conserva ambas plataformas. Preferimos una sola aun pagando la diferencia. |
+| Ejecutables por operación | Dependencias mínimas por binario | Con una sola imagen se promueve el mismo artefacto por perfil. Un cambio compartido exige pruebas de todos los perfiles y despliegue escalonado. |
 
-## Condiciones de la elección
+Aislamos aceptación, consulta, control de mercado, liquidación y proyección por presión de recursos. Otros cuatro perfiles separan las facultades de pagos. Markets asume la recuperación de C1 con un cupo reservado. Las credenciales de ingreso de precios y resultados deben poder coexistir. Si no, separar ese perfil. La [identidad de tarea](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html) es el límite de permisos.
 
-Reservar concurrencia para aceptación y preinicializar capacidad antes del evento. Limitar conexiones y workers. Las funciones comparten PostgreSQL y cuotas regionales. Un cambio en un paquete común requiere probar y recompilar los ejecutables afectados. Las migraciones y los contratos deben tolerar versiones simultáneas.
-
-Las 240.000 lecturas/s en Lambda exigirían al menos 24.000 unidades de concurrencia. En Fargate, con 1.000 GET/s por tarea por validar, preparamos 360 en tres zonas. Limitamos el respaldo al writer. El [presupuesto híbrido](../../specs/costos-hibrida.md) de USD 24.557 incluye nueve shards y [lectores provisionados](004-liquidacion.md).
-
-## Cuándo cambiar
-
-[Validar](../../specs/latencia.md) p99 de aceptación inferior a 400 ms, 475.000 primeras liquidaciones en 60 s y 500.000 en 300 s. Medir 99,95 % mensual en vivo. Si falla Lambda por inicialización o cuotas y Fargate cumple, trasladar la carga afectada. Si domina PostgreSQL, resolver la contención.
-
-Referencias de AWS sobre [concurrencia en Lambda](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html), [RDS Proxy](https://docs.aws.amazon.com/lambda/latest/dg/services-rds.html) y [escalado de ECS](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html).
+La [prueba local](../../specs/fargate/README.md) distingue capacidad por proceso de capacidad global. Preparar el pico antes del partido, reservar liquidación todo el mes y medir arranque, pérdida de zona, cuotas, failover y sobrecarga durante despliegues en AWS. El objetivo de latencia sigue sujeto a esa prueba.

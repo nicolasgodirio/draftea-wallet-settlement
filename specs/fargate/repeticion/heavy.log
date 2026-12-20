@@ -1,0 +1,16 @@
+CREATE DATABASE
+2026-12-20 22:51:38.489038+00|2064792737
+crash after 37 commits [0 1]
+worker slots=10 elapsed=44.351 polls=639 empty=300 peak=10 pool=10 paid=211600 dup=0 stale=0 done=2116 range_p95=200.552 range_p99=317.828 cpu_ms=6756 rss_kib=14536
+worker slots=10 elapsed=44.359 polls=837 empty=530 peak=10 pool=10 paid=125900 dup=0 stale=0 done=1259 range_p95=219.795 range_p99=309.943 cpu_ms=4507 rss_kib=14796
+worker slots=10 elapsed=44.402 polls=796 empty=450 peak=10 pool=10 paid=162463 dup=37 stale=0 done=1625 range_p95=215.761 range_p99=327.902 cpu_ms=5593 rss_kib=14668
+2026-12-20 22:52:37.534208+00|3828242263
+5000|5001|5000|1|2
+40.321|42.359|5000|0.1371
+stale
+500000|1000000|0
+0
+0|1207944
+1|500000
+0
+0

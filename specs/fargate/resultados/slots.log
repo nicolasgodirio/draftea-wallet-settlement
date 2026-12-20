@@ -1,0 +1,12 @@
+CREATE DATABASE
+crash after 37 commits [0 1]
+worker slots=10 elapsed=21.558 polls=47 empty=20 peak=10 pool=10 paid=24963 dup=37 stale=0 done=250 range_p95=839.859 range_p99=846.744 cpu_ms=1619 rss_kib=14440
+250|251|250|1|2
+19.832|20.618|250|0.7896
+stale
+25000|50000|0
+0
+0|25000
+1|25000
+0
+0

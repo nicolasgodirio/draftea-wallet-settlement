@@ -24,7 +24,7 @@ Ejecutar `node escala.cjs` en esta carpeta. El [modelo](escala.cjs) reutiliza la
 
 Con 1.000 GET/s seguros por tarea, tres zonas y capacidad para perder una, preparar 3.600 tareas para 2.400.000 GET/s. A 25 ms de media hay 60.000 consultas en curso. Revisar las [cuotas de ECS](https://docs.aws.amazon.com/general/latest/gr/ecs-service.html), IP y [destinos por ALB y grupo](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-limits.html). Repartir entre servicios y balanceadores si hace falta. Escalar antes del partido y probar la pérdida de una zona. Conservar el límite agregado de respaldo al writer al aumentar tareas.
 
-Para PlaceBet, con Lambda síncrona, el mínimo por función es el mayor de tasa/10 y tasa por duración media en segundos. Con 100 ms hacen falta al menos 12.000 unidades y con 150 ms, 18.000. Verificar [límites síncronos](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html) de cuenta y función. Reservar capacidad y preinicializarla. Conciliar tasa ofrecida, respuestas de ALB, tareas saludables, throttling y concurrencia de Lambda.
+Para PlaceBet a 120.000/s se proyectan 360 tareas con reserva de una zona a 500/s por tarea. A 150 ms medios habría 18.000 solicitudes en curso. Verificar cuotas, ALB, IP y presión de los pools antes de multiplicar procesos. El escalado horizontal de Fargate no multiplica la capacidad del writer.
 
 ### 2. Redis y presión sobre el writer
 

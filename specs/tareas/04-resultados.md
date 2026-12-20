@@ -4,12 +4,12 @@ Depende de 02
 
 ## Objetivo
 
-Implementá el ingreso de resultados completos por mercado siguiendo el [ADR de liquidación](../../docs/decisions/004-liquidacion.md) y la [política de excepciones](../auditoria.md). Entregá el contrato de trabajo que requieren el coordinador y los workers.
+Implementá el ingreso de resultados completos por mercado siguiendo el [ADR de liquidación](../../docs/decisions/004-liquidacion.md) y la [política de excepciones](../auditoria.md). Entregá el contrato de trabajo que requiere Settlement.
 
 ## Entrega
 
-- Creá `src/cmd/ingestresult`, el dominio de revisiones en `src/internal/settlement` y migraciones para recepción, contenido original, huella, versión admitida, caso excepcional y `settlement_job`. Diferenciá recepción, admisión y finalización.
-- Autenticá, guardá cada evidencia y serializá la admisión por mercado sin tomar wallets. Aplicá [C1](../../docs/decisions/003-concurrencia.md). Confirmá la intención antes del acuse. En otra transacción tomá el exclusivo antes de la fila, drená y publicá estado y trabajo por generación. Recuperá pendientes sin habilitar estados intermedios. Evitá una publicación directa obligatoria a SQS.
+- Extendé Markets con el ingreso de resultados, el dominio de revisiones en `src/internal/settlement` y migraciones para recepción, contenido original, huella, versión admitida, caso excepcional y `settlement_job`. Diferenciá recepción, admisión y finalización.
+- Autenticá, guardá cada evidencia y serializá la admisión por mercado sin tomar wallets. Aplicá [C1](../../docs/decisions/003-concurrencia.md). Confirmá la intención antes del acuse. En otra transacción tomá el exclusivo antes de la fila, drená y publicá estado y trabajo por generación. Recuperá pendientes sin habilitar estados intermedios. Reservá un pool para la recuperación por Markets y verificá que el trabajo sea descubrible en SQL.
 - Conservá publicación, primer ingreso válido y primera recepción duradera. Fijá el vencimiento inclusivo 24 h después de la primera conciliación de cobertura inicial completa. Una revisión superior invalida la anterior. Aplicá las [reglas de disputa](../revisiones.md) sobre contenido normalizado.
 
 ## Aceptación

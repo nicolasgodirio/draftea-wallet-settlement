@@ -16,3 +16,5 @@
 **Cuándo revisar.** Medir aciertos que satisfacen la versión, lecturas al primario por desfase, antigüedad del evento, respuestas descartadas y p99 de aceptación. Si el desfase genera demasiados accesos al writer, probar una actualización oportunista de Redis después del commit, acotada en tiempo y con la misma comparación atómica. El resultado de la apuesta nunca depende de esa actualización.
 
 [Contrato y escenarios de prueba](../../specs/lecturas-saldo.md)
+
+**Riesgo observado.** El [ensayo de respaldo](../../specs/fargate/README.md) rechazó 22 de 46 ausencias irregulares a pesar de recibir menos de seis por segundo en promedio. Ensayar agrupación por wallet y capacidad para ráfagas sin superar el cupo agregado. Distinguir latencia y errores de GET del SLO mensual de PlaceBet.

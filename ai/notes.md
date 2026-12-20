@@ -4,7 +4,7 @@ Usé [Codex](transcripts/codex.json) para comparar alternativas, escribir prueba
 
 ## Qué cuestioné y por qué
 
-**Ejecución.** Cuestioné el monolito modular que propuso la IA. Preferí Lambda para aislar la aceptación de apuestas de las liquidaciones. Después revisé mi propia elección al calcular cuánto costaban las consultas de saldo. Adelanté a la primera versión el servicio de lectura en Fargate previsto para 10×. El [presupuesto híbrido](../specs/costos-hibrida.md) de USD 24.557 mensuales supone 1.000 consultas/s por tarea, todavía por medir.
+**Ejecución.** Primero preferí Lambda por aislamiento. Al incorporar Fargate para los saldos, cuestioné el costo operativo de dos plataformas para seis personas. Elegí un binario, nueve servicios y dos tareas. [Probamos los rangos sin SQS](../specs/fargate/README.md). Una caída tras 37 commits produjo 37 repeticiones y ningún pago doble. Mantengo RDS Proxy hasta probar un failover real.
 
 **Publicación de eventos.** A 44.000 eventos/s me preocupaba que el polling del outbox compitiera por el writer. Propuse comparar CDC. Con [dos ensayos locales](../specs/outbox.md) proyectamos 84,8 MB/s de WAL con polling y 63,1 con CDC. Elegí CDC y acepté la complejidad de recuperar el slot tras una promoción. Dos lecturas del mismo tramo de WAL devolvieron los mismos 200.000 IDs, sin huecos por entidad.
 
@@ -22,4 +22,4 @@ Usé [Codex](transcripts/codex.json) para comparar alternativas, escribir prueba
 
 ## Alcance de la verificación
 
-La [prueba de Go](../src/README.md) confirmó que solo una de dos apuestas simultáneas de 80 MXN pudo reservar fondos sobre 100. Queda medir en AWS el p99 de aceptación, los plazos de liquidación y la recuperación de CDC durante un failover con carga.
+La [prueba de Go](../src/README.md) confirmó que solo una de dos apuestas simultáneas de 80 MXN pudo reservar fondos sobre 100. Al repetir la carga con 30 conexiones, los fallos de aceptación pasaron de cero a 438. Descarté tomar la primera corrida como garantía. Queda medir en AWS el p99 de aceptación, los plazos de liquidación y la recuperación de CDC durante un failover con carga.

@@ -64,7 +64,7 @@ Crear particiones por fecha en histórico y outbox. Antes de retirar una partici
 
 ## Sesiones de base de datos
 
-La ocupación media de sesiones del writer es la suma de tasa por tiempo medio de posesión de conexión, incluido el commit. Excluir el tiempo previo a obtenerla. Las invocaciones Lambda simultáneas y las conexiones abiertas al proxy son métricas distintas.
+La ocupación media de sesiones del writer es la suma de tasa por tiempo medio de posesión de conexión, incluido el commit. Excluir el tiempo previo a obtenerla. Las solicitudes en curso y las conexiones abiertas al proxy son métricas distintas.
 
 | Media para aceptar / liquidar | Aceptación | Liquidación | Sesiones ocupadas | Con 30 % adicional |
 |---|---:|---:|---:|---:|

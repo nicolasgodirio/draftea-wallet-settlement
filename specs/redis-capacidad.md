@@ -6,15 +6,15 @@
 
 Una consulta de saldo usa un GET sobre `balance:{wallet_id}:<currency>`. La wallet tiene ID global. Un cambio usa un script atómico que compara secuencias, escribe el snapshot y fija su vencimiento. En el solapamiento de la ráfaga con un cierre, 12.000 aceptaciones y 10.000 liquidaciones/s generan 22.000 cambios de saldo/s de los 44.000 eventos/s. Agregar a la prueba hasta 2.400 recargas/s desde PostgreSQL, sujetas al límite real. Pagos, duplicados, correcciones y drenaje de pendientes se ensayan además de esta mezcla.
 
-| Shards | GET/s promedio en pico | Cambios CDC/s promedio | GET/s de prueba en el más cargado | Scripts/s de prueba, con recargas | Redis USD/mes | Total híbrido USD/mes |
+| Shards | GET/s promedio en pico | Cambios CDC/s promedio | GET/s de prueba en el más cargado | Scripts/s de prueba, con recargas | Redis USD/mes | Total Fargate USD/mes |
 |---:|---:|---:|---:|---:|---:|---:|
-| 6 | 40.000 | 3.667 | 60.000 | 6.100 | 1.892 | 23.611 |
-| 9 | 26.667 | 2.445 | 40.000 | 4.067 | 2.838 | 24.557 |
-| 12 | 20.000 | 1.834 | 30.000 | 3.050 | 3.784 | 25.503 |
+| 6 | 40.000 | 3.667 | 60.000 | 6.100 | 1.892 | 23.745 |
+| 9 | 26.667 | 2.445 | 40.000 | 4.067 | 2.838 | 24.691 |
+| 12 | 20.000 | 1.834 | 30.000 | 3.050 | 3.784 | 25.637 |
 
 Para el ensayo por nodo multiplicamos cada tasa media por 1,25 de concentración y 1,20 de carga adicional. Son hipótesis del diseño. Hay que sostener **ambas columnas de prueba simultáneamente**. Por ejemplo, con seis, el pico uniforme ya consume la referencia previa de 40.000 GET/s sin medir los scripts. Con nueve probamos el mismo volumen de GET por nodo con sesgo y margen. Si una única wallet concentra el tráfico, más shards no dividen su clave. Agrupar llamadas simultáneas por wallet en cada tarea y limitar por usuario.
 
-Los totales incluyen USD 99,90 por 15 lectores de SQS todo el mes. El costo de Redis usa 720 h a USD 0,219 por nodo según el [catálogo regional guardado](tarifas-aws.csv) y el [presupuesto híbrido](costos-hibrida.md). Con 18 nodos también se podrían mantener seis primarios y dos réplicas por shard. Eso permite conservar una réplica tras la pérdida de una zona si cada copia está en una zona distinta. Con lecturas solo al primario persiste la demanda de seis shards. Elegiría esa opción si seis demuestran margen y se prioriza mantener redundancia durante la recuperación.
+El costo de Redis usa 720 h a USD 0,219 por nodo según el [catálogo regional guardado](tarifas-aws.csv) y el [presupuesto Fargate](costos.md). Con 18 nodos también se podrían mantener seis primarios y dos réplicas por shard. Eso permite conservar una réplica tras la pérdida de una zona si cada copia está en una zona distinta. Con lecturas solo al primario persiste la demanda de seis shards. Elegiría esa opción si seis demuestran margen y se prioriza mantener redundancia durante la recuperación.
 
 ### Límites físicos
 

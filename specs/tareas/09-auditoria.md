@@ -8,7 +8,7 @@ Implementá el [procedimiento de auditoría](../auditoria.md) y el [archivo segu
 
 ## Entrega
 
-- Agregá `src/cmd/archive` y modos separados de exportación y verificación con identidades distintas. Incluí un adaptador de prueba versionado. Generá lotes, manifiestos firmados con versiones de objetos, IDs y cobertura, además de una comprobación de retención. Usá bibliotecas mantenidas.
+- Agregá dos perfiles programados de `src/cmd/wallet` para tareas separadas de exportación y verificación con identidades distintas. Incluí un adaptador de prueba versionado. Generá lotes, manifiestos firmados con versiones de objetos, IDs y cobertura, además de una comprobación de retención. Usá bibliotecas mantenidas.
 - Verificá la partición cerrada completa, incluidos commits tardíos, referencias y totales por libro. Separá plazos de comandos, histórico, Kafka y outbox. Implementá una evaluación de elegibilidad para purga con ejecución simulada por defecto. No borres evidencia real.
 - Reconstruí hasta una secuencia consistente desde un corte verificado, archivo y tramo local. Para una corrección excepcional rehidratá fuera de la transacción y revalidá versión, evidencia, aprobaciones y faltantes antes de crear el trabajo único. La liquidación usa la rutina de 06.
 

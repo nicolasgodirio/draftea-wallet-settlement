@@ -1,0 +1,16 @@
+projection,scheduled=25000/s,ops=25000,elapsed=0.166,batch_p99=1.173ms
+2026-12-20 22:49:07.938927+00|457409496
+crash after 37 commits [0 1]
+worker slots=10 elapsed=43.801 polls=640 empty=290 peak=10 pool=10 paid=251863 dup=37 stale=0 done=2519 range_p95=90.596 range_p99=158.466 cpu_ms=6811 rss_kib=14884
+worker slots=10 elapsed=44.203 polls=764 empty=450 peak=10 pool=10 paid=151700 dup=0 stale=0 done=1517 range_p95=100.689 range_p99=195.078 cpu_ms=4527 rss_kib=15004
+worker slots=10 elapsed=44.153 polls=805 empty=630 peak=10 pool=10 paid=96400 dup=0 stale=0 done=964 range_p95=101.084 range_p99=155.259 cpu_ms=2849 rss_kib=14692
+2026-12-20 22:50:19.144205+00|1233135029
+5000|5001|5000|1|2
+39.676|41.742|5000|0.0689
+stale
+500000|1000000|0
+0
+0|582500
+1|500000
+0
+0

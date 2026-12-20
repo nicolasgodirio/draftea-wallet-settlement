@@ -1,5 +1,7 @@
 # Reglas comunes para los agentes
 
+Usá un solo punto de entrada `src/cmd/wallet` y una imagen por versión. Elegí un perfil de Fargate por tarea con sus propios permisos, pools, escalado y cierre ordenado. No arranques clientes de otros perfiles. Conservá los dos commits y el orden de locks de C1.
+
 Trabajá desde la raíz del repositorio del challenge. Leé [supuestos](../docs/assumptions.md), [arquitectura](../docs/architecture.md), [datos y eventos](../docs/data-and-events.md) y las referencias de tu tarea. Los ADR explican las decisiones. Las especificaciones de detalle contienen también alternativas y experimentos. Aplicá la variante elegida. Si dos fuentes discrepan sobre dinero, permisos o contrato, describí la contradicción y el efecto concreto y dejá bloqueada únicamente la parte que no puedas resolver.
 
 ## Antes de cambiar código
